@@ -54,8 +54,12 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
         mutableStateOf((true))
     }
 
-    //Mensaje de error y confirmacion
-    var mensajeError by remember {
+    //HU11: Mensaje de error y confirmacion
+    var mensajeErrorConsulta by remember {
+        mutableStateOf("")
+    }
+
+    var mensajeErrorAccion by remember {
         mutableStateOf("")
     }
 
@@ -63,7 +67,7 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
         mutableStateOf("")
     }
 
-    //Identificar el pedido que se esta actualizando
+    //HU11: Identificar el pedido que se esta actualizando
     var pedidoActualizandoId by remember {
         mutableStateOf<Int?>(null)
     }
@@ -74,10 +78,17 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
     }
 
     val scope = rememberCoroutineScope()
+
+    //HU11: Activar inmediatamente el estado de carga antes de solicitar una nueva consulta
+    fun solicitarActualizacion(){
+        cargando = true
+        actualizacion++
+    }
     //HU10: Consultar pedidos mediante la API REST
     LaunchedEffect(token, actualizacion) {
         cargando = true
-        mensajeError = ""
+
+        mensajeErrorConsulta = ""
 
         try {
             val respuesta = RetrofitClient.api.listarPedidosCocina(
@@ -88,24 +99,25 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
                 if (datos != null){
                     pedidos = datos.pedidos
                 } else {
-                    mensajeError = "No se recibieron datos del servidor"
+                    mensajeErrorConsulta = "No se recibieron datos del servidor"
                 }
                 } else {
-                    mensajeError = when (respuesta.code()){
+                    mensajeErrorConsulta = when (respuesta.code()){
                         401 -> "Tu sesión ha expirado"
                         403 -> "No tienes permiso para consultar pedidos de cocina"
                         else -> "Error al consultar pedidos (${respuesta.code()})"
                     }
                 }
-            }catch (error: IOException){
-                mensajeError = "No se pudo conectar con el servidor"
+        }catch (error: IOException){
+                mensajeErrorConsulta = "No se pudo conectar con el servidor"
             } catch (error: CancellationException){
                 throw error
             }catch (error: Exception){
-                mensajeError = "Ocurrió un error al cargar los pedidos"
+                mensajeErrorConsulta = "Ocurrió un error al cargar los pedidos"
             }finally {
                 cargando = false
             }
+
     }
     //HU10: Contadores segun el estado real de los pedidos
 
@@ -128,6 +140,12 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
             else -> true
         }
     }
+
+    //HU11: Determinar si se pueden realizar cambios de estado
+    val accionesHabilitadas =
+        !cargando &&
+                pedidoActualizandoId == null &&
+                mensajeErrorConsulta.isBlank()
 
     Scaffold(
         modifier = Modifier.safeDrawingPadding(),
@@ -294,11 +312,16 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
                     color = Color.Black
                 )
 
+
                 //HU10: Actualizar pedidos desde el backend
                 IconButton(
                     onClick = {
-                        mensajeExito=""
-                        actualizacion++
+                        if(!cargando &&
+                            pedidoActualizandoId == null){
+                            mensajeExito=""
+                            mensajeErrorAccion=""
+                            solicitarActualizacion()
+                        }
                     },
                     enabled = !cargando && pedidoActualizandoId == null
                 ) {
@@ -328,10 +351,20 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
-            //Mensaje de error
-            if (mensajeError.isNotBlank()){
+
+            //Mostar de errores de consulta
+            if (mensajeErrorConsulta.isNotBlank()){
                 Text(
-                    text = mensajeError,
+                    text = mensajeErrorConsulta,
+                    color = Color.Red,
+                    fontSize = 13.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            if(mensajeErrorAccion.isNotBlank()){
+                Text(
+                    text = mensajeErrorAccion,
                     color = Color.Red,
                     fontSize = 13.sp
                 )
@@ -353,13 +386,18 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
                     TarjetaPedidoCocina(
                         pedido = pedido,
                         actualizando = pedidoActualizandoId == pedido.pedidoId,
-                        habilitado = pedidoActualizandoId == null,
+                        habilitado = accionesHabilitadas,
                         onCambiarEstado = { nuevoEstado ->
+                            if (!cargando &&
+                                pedidoActualizandoId == null &&
+                                mensajeErrorConsulta.isBlank()
+                            ) {
+                                pedidoActualizandoId = pedido.pedidoId
+                                mensajeErrorAccion = ""
+                                mensajeExito = ""
+
 
                                 scope.launch {
-                                    pedidoActualizandoId = pedido.pedidoId
-                                    mensajeError = ""
-                                    mensajeExito = ""
 
                                     try {
                                         val respuesta =
@@ -370,15 +408,31 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
                                                     nuevoEstado = nuevoEstado
                                                 )
                                             )
-                                        if(respuesta.isSuccessful){
+                                        if (respuesta.isSuccessful) {
+                                            val datos = respuesta.body()
+
                                             mensajeExito =
                                                 respuesta.body()?.mensaje
                                                     ?: "Estado del pedido actualizado correctamente"
                                             //Volver a consultar los pedidos
-                                            actualizacion++
-                                        }else{
+                                            if (datos != null) {
+                                                pedidos = pedidos.map { pedidoActual ->
+                                                    if (pedidoActual.pedidoId ==
+                                                        datos.pedido.pedidoId
+                                                    ) {
+                                                        pedidoActual.copy(
+                                                            estado = datos.pedido.estado
+                                                        )
+                                                    } else {
+                                                        pedidoActual
+                                                    }
+                                                }
+                                            }
+                                            //HU11: SINCRONIZAR NUEVAMENTE CON BD
+                                            solicitarActualizacion()
+                                        } else {
 
-                                            mensajeError = when (respuesta.code()){
+                                            mensajeErrorAccion = when (respuesta.code()) {
                                                 400 -> "Los datos enviados no son válidos"
                                                 401 -> "Tu sesión ha expirado"
                                                 403 -> "No tienes permiso para actualizar pedidos"
@@ -386,25 +440,33 @@ fun PantallaCocina(token: String, onCerrarSesion: () -> Unit) {
                                                 409 -> "El pedido ya cambió de estado o no permite esta operación"
                                                 else -> "Error al actualizar pedido (${respuesta.code()})"
                                             }
+                                            if (respuesta.code() == 409 ||
+                                                respuesta.code() == 404
+                                            ) {
+                                                solicitarActualizacion()
+                                            }
                                         }
-                                    }catch (error: IOException){
-                                        mensajeError =
+                                    } catch (error: IOException) {
+                                        mensajeErrorAccion =
                                             "No se pudo conectar con el servidor"
-                                    }catch (error: CancellationException){
+                                        solicitarActualizacion()
+                                    } catch (error: CancellationException) {
                                         throw error
-                                    }catch (error: Exception){
-                                        mensajeError =
+                                    } catch (error: Exception) {
+                                        mensajeErrorAccion =
                                             "Ocurrió un error al actualizar el pedido"
-                                    }finally {
+                                        solicitarActualizacion()
+                                    } finally {
                                         pedidoActualizandoId = null
                                     }
                                 }
                             }
+                        }
                     )
                 }
                 //Mensaje cuando no existen pedidos
                 if(!cargando &&
-                    mensajeError.isBlank() &&
+                    mensajeErrorConsulta.isBlank() &&
                     pedidosFiltrados.isEmpty()
                     ){
 
@@ -581,7 +643,8 @@ private fun TarjetaPedidoCocina(
                 color = Color.Black
             )
             Spacer(modifier = Modifier.height(12.dp))
-            //Acciones segun el estado
+
+            //HU11: Acciones segun el estado del pedido
             when (pedido.estado) {
 
                 "ENVIADO" -> {

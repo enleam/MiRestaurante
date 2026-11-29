@@ -207,7 +207,7 @@ async function listarPedidosCocina(req, res) {
     
 }
 
-/*HU09: Actualizar estado del pedido desde cocina*/
+/*HU09 y 11: Actualizar estado del pedido desde cocina*/
 async function actualizarEstadoPedidoCocina(req, res) {
     try{
         //Obtener el ID del pedido desde la URL

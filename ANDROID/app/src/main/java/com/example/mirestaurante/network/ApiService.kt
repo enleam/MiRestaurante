@@ -95,6 +95,7 @@ interface ApiService {
         @Header("Authorization") token: String
     ): Response<ConsultarPedidosCocinaResponse>
 
+    //HU11:Actualizar estado de preparacion del pedido
     @PATCH("api/pedidos/{pedidoId}/estado")
     suspend fun actualizarEstadoPedidoCocina(
         @Path("pedidoId") pedidoId: Int,

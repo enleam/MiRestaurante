@@ -36,6 +36,7 @@ router.patch(
     pedidoController.enviarPedidoACocina
 );
 
+//HU11: Actualizar estado de preparacion del pedido
 router.patch(
     "/:pedidoId/estado",
     verificarToken,

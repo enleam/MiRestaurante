@@ -187,7 +187,7 @@ async function listarPedidosCocina(cocinaId) {
     return await pedidoModel.listarPedidosCocina(idCocina);
 }
 
-/* HU09: Actualizar estado del pedido desde cocina */
+/* HU9y11: Actualizar estado del pedido desde cocina */
 async function actualizarEstadoPedidoCocina(
     pedidoId,
     cocinaId,
@@ -201,7 +201,7 @@ async function actualizarEstadoPedidoCocina(
     }
 
     if (!Number.isSafeInteger(idCocina) || idCocina <= 0) {
-        throw crearError(" El ID de cocina es invalido", 400);
+        throw crearError("El ID de cocina es invalido", 400);
     }
 
     if (

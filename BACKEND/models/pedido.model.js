@@ -766,6 +766,7 @@ async function listarPedidosCocina(cocinaId){
 }
 
 /*HU09: Actualizar estado del pedido desde cocina */
+/*HU11: Actualizar estado del pedido desde cocina */
 async function actualizarEstadoPedidoCocina(
     pedidoId,
     cocinaId,

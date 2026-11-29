@@ -105,12 +105,12 @@ data class ConsultarPedidosCocinaResponse(
     val pedidos: List<PedidoCocina>
 )
 
-//Solicitud para actualizar el estado del pedido
+//HU11: Solicitud para actualizar el estado del pedido
 data class ActualizarEstadoPedidoRequest(
     val nuevoEstado: String,
 )
 
-//Información del pedido actualizado por cocina
+//HU11: Información del pedido actualizado por cocina
 data class PedidoEstadoCocina(
     val pedidoId: Int,
     val atencionId: Int,
@@ -118,8 +118,8 @@ data class PedidoEstadoCocina(
     val fechaRegistro: String,
     val mesaNumero: Int
 )
-//Respuesta de actualizacion del estado
 
+//HU11: Respuesta de actualizacion del estado
 data class ActualizarEstadoPedidoResponse(
     val mensaje: String,
     val pedido: PedidoEstadoCocina
