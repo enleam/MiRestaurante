@@ -124,3 +124,17 @@ data class ActualizarEstadoPedidoResponse(
     val mensaje: String,
     val pedido: PedidoEstadoCocina
 )
+//HU12: AGREGADO - Informacion del pedido entregado
+data class PedidoEntregado(
+    val pedidoId: Int,
+    val atencionId: Int,
+    val estado: String,
+    val fechaRegistro: String,
+    val mesaNumero: Int
+)
+
+//HU12: AGREGADO - Respuesta del backend al entregar un pedido
+data class EntregarPedidoResponse(
+    val mensaje: String,
+    val pedido: PedidoEntregado
+)

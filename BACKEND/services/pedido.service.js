@@ -1,3 +1,4 @@
+
 const pedidoModel = require("../models/pedido.model");
 
 function crearError(mensaje, estado) {
@@ -218,11 +219,55 @@ async function actualizarEstadoPedidoCocina(
     );
 }
 
+/* HU12: AGREGADO - Registrar la entrega de un pedido */
+async function entregarPedido(pedidoId, mozoId) {
+
+    //Convertir los identificadores a numeros
+    const idPedido = Number(pedidoId);
+    const idMozo = Number(mozoId);
+
+    //Validar el ID del pedido
+    if (
+        !Number.isSafeInteger(idPedido) ||
+        idPedido <= 0 ||
+        idPedido > 2147483647
+    ) {
+        throw crearError(
+            "El ID del pedido es invalido",
+            400
+        );
+    }
+
+    //Validar el ID del mozo
+    if (
+        !Number.isSafeInteger(idMozo) ||
+        idMozo <= 0 ||
+        idMozo > 2147483647
+    ) {
+        throw crearError(
+            "El ID del mozo es invalido",
+            400
+        );
+    }
+
+    //Registrar la entrega mediante el modelo
+    const pedido = await pedidoModel.entregarPedido(
+        idPedido,
+        idMozo
+    );
+
+    //Retornar el pedido actualizado
+    return pedido;
+}
+
+/* FIN DEL BLOQUE AGREGADO - HU12 */
+
 module.exports = {
     registrarPedido,
     modificarPedido,
     listarPedidosPorAtencion,
     enviarPedidoACocina,
     listarPedidosCocina,
-    actualizarEstadoPedidoCocina
+    actualizarEstadoPedidoCocina,
+    entregarPedido //HU12: AGREGADO
 };

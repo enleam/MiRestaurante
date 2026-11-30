@@ -44,6 +44,14 @@ router.patch(
     pedidoController.actualizarEstadoPedidoCocina
 );
 
+//HU12: AGREGADO - Registrar entrega del pedido
+router.patch(
+    "/:pedidoId/entregar",
+    verificarToken,
+    permitirRoles("MOZO"),
+    pedidoController.entregarPedido
+);
+
 router.put(
     "/:pedidoId",
     verificarToken,

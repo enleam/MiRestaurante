@@ -916,11 +916,177 @@ async function actualizarEstadoPedidoCocina(
         throw error;
     }
 }
+
+
+/* HU12: AGREGADO - Registrar entrega de un pedido desde el mozo */
+async function entregarPedido(pedidoId, mozoId) {
+
+    // Validar identificadores compatibles con INT de SQL Server
+    if (!Number.isSafeInteger(pedidoId) || pedidoId <= 0 ||
+        pedidoId > 2147483647 ||
+        !Number.isSafeInteger(mozoId) || mozoId <= 0 ||
+        mozoId > 2147483647) {
+
+        const error = new Error("Identificadores invalidos");
+        error.status = 400;
+        throw error;
+    }
+
+    const transaccion = new sql.Transaction();
+    let transaccionActiva = false;
+
+    try {
+
+        await transaccion.begin();
+        transaccionActiva = true;
+
+        // Verificar que el usuario sea un mozo activo
+        const usuario = await new sql.Request(transaccion)
+            .input("mozoId", sql.Int, mozoId)
+            .query(`
+                SELECT u.usuario_id
+                FROM seguridad.Usuario u WITH (HOLDLOCK)
+                INNER JOIN seguridad.Rol r WITH (HOLDLOCK)
+                    ON r.rol_id = u.rol_id
+                WHERE u.usuario_id = @mozoId
+                  AND u.estado = N'ACTIVO'
+                  AND r.nombre = N'MOZO'
+            `);
+
+        if (usuario.recordset.length === 0) {
+
+            const error = new Error(
+                "Usuario mozo no autorizado"
+            );
+            error.status = 403;
+            throw error;
+        }
+
+        // Verificar propiedad del pedido
+        // y bloquear la atencion y el pedido
+        const consultaPedido = await new sql.Request(transaccion)
+            .input("pedidoId", sql.Int, pedidoId)
+            .input("mozoId", sql.Int, mozoId)
+            .query(`
+                SELECT
+                    p.pedido_id AS pedidoId,
+                    p.atencion_id AS atencionId,
+                    p.estado,
+                    a.estado AS estadoAtencion,
+                    m.numero AS mesaNumero
+                FROM pedidos.Pedido p WITH (UPDLOCK, HOLDLOCK)
+                INNER JOIN salon.AtencionMesa a WITH (UPDLOCK, HOLDLOCK)
+                    ON a.atencion_id = p.atencion_id
+                INNER JOIN salon.Mesa m
+                    ON m.mesa_id = a.mesa_id
+                WHERE p.pedido_id = @pedidoId
+                  AND p.registrado_por_id = @mozoId
+                  AND a.mozo_id = @mozoId
+            `);
+
+        if (consultaPedido.recordset.length === 0) {
+
+            const error = new Error(
+                "El pedido no existe o no pertenece al mozo"
+            );
+            error.status = 404;
+            throw error;
+        }
+
+        const pedido = consultaPedido.recordset[0];
+
+        // Verificar que la atencion siga abierta
+        if (pedido.estadoAtencion !== "ABIERTA") {
+
+            const error = new Error(
+                "La atencion ya no esta abierta"
+            );
+            error.status = 409;
+            throw error;
+        }
+
+        // Impedir que un pedido se entregue dos veces
+        if (pedido.estado === "ENTREGADO") {
+
+            const error = new Error(
+                "El pedido ya fue entregado"
+            );
+            error.status = 409;
+            throw error;
+        }
+
+        // Solo permitir LISTO -> ENTREGADO
+        if (pedido.estado !== "LISTO") {
+
+            const error = new Error(
+                "Solo se pueden entregar pedidos listos"
+            );
+            error.status = 409;
+            throw error;
+        }
+
+        // Actualizar unicamente el estado del pedido
+        const resultado = await new sql.Request(transaccion)
+            .input("pedidoId", sql.Int, pedidoId)
+            .input("mozoId", sql.Int, mozoId)
+            .query(`
+                UPDATE pedidos.Pedido
+                SET estado = N'ENTREGADO'
+                OUTPUT
+                    INSERTED.pedido_id AS pedidoId,
+                    INSERTED.atencion_id AS atencionId,
+                    INSERTED.estado,
+                    INSERTED.fecha_registro AS fechaRegistro
+                WHERE pedido_id = @pedidoId
+                  AND registrado_por_id = @mozoId
+                  AND estado = N'LISTO'
+            `);
+
+        if (resultado.recordset.length === 0) {
+
+            const error = new Error(
+                "No se pudo registrar la entrega del pedido"
+            );
+            error.status = 409;
+            throw error;
+        }
+
+        // Confirmar la transaccion
+        await transaccion.commit();
+        transaccionActiva = false;
+
+        return {
+            ...resultado.recordset[0],
+            mesaNumero: pedido.mesaNumero
+        };
+
+    } catch (error) {
+
+        // Revertir la operacion si ocurre un error
+        if (transaccionActiva) {
+
+            try {
+                await transaccion.rollback();
+
+            } catch (rollbackError) {
+
+                console.error(
+                    "Error al revertir entrega del pedido:",
+                    rollbackError
+                );
+            }
+        }
+
+        throw error;
+    }
+}
+
 module.exports = {
     registrarPedido,
     modificarPedido,
     listarPedidosPorAtencion,
     enviarPedidoACocina,
     listarPedidosCocina,
-    actualizarEstadoPedidoCocina
+    actualizarEstadoPedidoCocina,
+    entregarPedido
 };

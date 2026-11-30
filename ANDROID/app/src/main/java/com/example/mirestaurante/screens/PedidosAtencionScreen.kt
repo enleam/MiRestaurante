@@ -43,18 +43,36 @@ fun PantallaPedidosAtencion(
         mutableStateOf("")
     }
 
-    var pedidoEnviandoId by remember {
+    // HU12: AGREGADO - Separar errores de consulta y operaciones
+    var mensajeErrorAccion by remember {
+        mutableStateOf("")
+    }
+
+    // HU12: MODIFICADO - Bloqueo compartido para envio y entrega
+    var pedidoProcesandoId by remember {
         mutableStateOf<Int?>(null)
     }
+
+    // HU12: AGREGADO - Pedido seleccionado para confirmar entrega
+    var pedidoConfirmarEntregaId by remember {
+        mutableStateOf<Int?>(null)
+    }
+
     var actualizacion by remember {
         mutableIntStateOf(0)
     }
 
-    val scope = rememberCoroutineScope ()
+    val scope = rememberCoroutineScope()
 
     // Pedido seleccionado para modificar
     var pedidoSeleccionado by remember {
         mutableStateOf<PedidoConsultado?>(null)
+    }
+
+    // HU12: AGREGADO - Solicitar una nueva consulta de pedidos
+    fun actualizarPedidos() {
+        cargando = true
+        actualizacion++
     }
 
     // Consultar pedidos desde el backend
@@ -101,6 +119,182 @@ fun PantallaPedidosAtencion(
         }
     }
 
+    // HU12: AGREGADO - Verificar disponibilidad de acciones
+    fun accionesDisponibles(): Boolean {
+        return !cargando &&
+                mensajeError.isBlank() &&
+                pedidoProcesandoId == null
+    }
+
+    /*
+     * HU12: AGREGADO
+     * Funcion compartida para enviar pedidos a cocina
+     * y registrar la entrega de pedidos.
+     */
+    fun ejecutarAccionPedido(
+        pedidoId: Int,
+        entregar: Boolean
+    ) {
+        // Evitar operaciones simultaneas
+        if (!accionesDisponibles()) {
+            return
+        }
+
+        val pedidoActual = pedidos.firstOrNull {
+            it.pedidoId == pedidoId
+        } ?: return
+
+        // Verificar el estado antes de realizar la solicitud
+        val estadoRequerido =
+            if (entregar) "LISTO" else "REGISTRADO"
+
+        if (pedidoActual.estado != estadoRequerido) {
+            mensajeErrorAccion =
+                "El pedido ya no permite esta operación"
+
+            actualizarPedidos()
+            return
+        }
+
+        // Bloquear inmediatamente antes de iniciar la corrutina
+        pedidoProcesandoId = pedidoId
+        mensajeErrorAccion = ""
+        mensajeExito = ""
+
+        scope.launch {
+            try {
+
+                // HU12: Ejecutar el endpoint correspondiente
+                val resultado = if (entregar) {
+
+                    val respuesta =
+                        RetrofitClient.api.entregarPedido(
+                            pedidoId = pedidoId,
+                            token = "Bearer $token"
+                        )
+
+                    Triple(
+                        respuesta.code(),
+                        respuesta.body()?.mensaje,
+                        respuesta.body()?.pedido?.estado
+                    )
+
+                } else {
+
+                    val respuesta =
+                        RetrofitClient.api.enviarPedidoACocina(
+                            pedidoId = pedidoId,
+                            token = "Bearer $token"
+                        )
+
+                    Triple(
+                        respuesta.code(),
+                        respuesta.body()?.mensaje,
+                        respuesta.body()?.pedido?.estado
+                    )
+                }
+
+                val (codigo, mensaje, nuevoEstado) = resultado
+
+                val estadoEsperado =
+                    if (entregar) "ENTREGADO" else "ENVIADO"
+
+                if (codigo in 200..299) {
+
+                    // Verificar que el backend confirme el estado
+                    if (nuevoEstado == estadoEsperado) {
+
+                        mensajeExito = mensaje ?: if (entregar) {
+                            "Pedido entregado correctamente"
+                        } else {
+                            "Pedido enviado a cocina correctamente"
+                        }
+
+                        // HU12: Actualizar el pedido localmente
+                        pedidos = pedidos.map { pedido ->
+                            if (pedido.pedidoId == pedidoId) {
+                                pedido.copy(
+                                    estado = estadoEsperado,
+                                    modificable =
+                                        estadoEsperado == "REGISTRADO" ||
+                                                estadoEsperado == "ENVIADO"
+                                )
+                            } else {
+                                pedido
+                            }
+                        }
+
+                    } else {
+                        mensajeErrorAccion =
+                            "No se pudo confirmar el nuevo estado del pedido"
+                    }
+
+                    // Consultar nuevamente para sincronizar con el backend
+                    actualizarPedidos()
+
+                } else {
+
+                    // HU12: Manejar errores de envio y entrega
+                    mensajeErrorAccion = when (codigo) {
+                        400 -> "Los datos del pedido son inválidos"
+
+                        401 -> "Tu sesión ha expirado"
+
+                        403 -> if (entregar) {
+                            "No tienes permiso para entregar pedidos"
+                        } else {
+                            "No tienes permiso para enviar pedidos"
+                        }
+
+                        404 -> "No se encontró el pedido o no te pertenece"
+
+                        409 -> if (entregar) {
+                            "El pedido ya no permite entregas o la atención está cerrada"
+                        } else {
+                            "El pedido ya fue enviado o no permite envíos"
+                        }
+
+                        else -> if (entregar) {
+                            "Error al entregar pedido ($codigo)"
+                        } else {
+                            "Error al enviar pedido ($codigo)"
+                        }
+                    }
+
+                    // HU12: Actualizar si el pedido pudo cambiar de estado
+                    if (codigo == 404 || codigo == 409) {
+                        actualizarPedidos()
+                    }
+                }
+
+            } catch (error: IOException) {
+
+                mensajeErrorAccion =
+                    "No se pudo confirmar la operación. Verifica tu conexión."
+
+                // HU12: Comprobar el estado real del pedido
+                actualizarPedidos()
+
+            } catch (error: CancellationException) {
+                throw error
+
+            } catch (error: Exception) {
+
+                mensajeErrorAccion = if (entregar) {
+                    "Ocurrió un error al entregar el pedido"
+                } else {
+                    "Ocurrió un error al enviar el pedido"
+                }
+
+                actualizarPedidos()
+
+            } finally {
+                // HU12: Liberar el bloqueo de operaciones
+                pedidoProcesandoId = null
+            }
+        }
+    }
+
     // HU08: Abrir la pantalla de modificación
     val pedidoEditar = pedidoSeleccionado
 
@@ -113,10 +307,66 @@ fun PantallaPedidosAtencion(
             },
             onGuardado = {
                 pedidoSeleccionado = null
-                actualizacion++
+
+                // HU12: MODIFICADO - Actualizar mediante funcion compartida
+                actualizarPedidos()
             }
         )
         return
+    }
+
+    // HU12: AGREGADO - Dialogo de confirmacion de entrega
+    val pedidoConfirmarId = pedidoConfirmarEntregaId
+
+    if (pedidoConfirmarId != null) {
+
+        AlertDialog(
+            onDismissRequest = {
+                pedidoConfirmarEntregaId = null
+            },
+
+            title = {
+                Text("Confirmar entrega")
+            },
+
+            text = {
+                Text(
+                    "¿Confirmas que el pedido N.º " +
+                            "$pedidoConfirmarId fue entregado al cliente?"
+                )
+            },
+
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pedidoConfirmarEntregaId = null
+
+                        ejecutarAccionPedido(
+                            pedidoId = pedidoConfirmarId,
+                            entregar = true
+                        )
+                    },
+                    enabled = accionesDisponibles()
+                ) {
+                    Text(
+                        text = "Confirmar entrega",
+                        color = NaranjaPedidos
+                    )
+                }
+            },
+
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pedidoConfirmarEntregaId = null
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            },
+
+            containerColor = Color.White
+        )
     }
 
     Scaffold(
@@ -130,7 +380,11 @@ fun PantallaPedidosAtencion(
                 .padding(18.dp)
         ) {
 
-            TextButton(onClick = onVolver) {
+            // HU12: MODIFICADO - Evitar salir durante una operacion
+            TextButton(
+                onClick = onVolver,
+                enabled = pedidoProcesandoId == null
+            ) {
                 Text(
                     text = "Volver a mesas",
                     color = NaranjaPedidos
@@ -153,9 +407,16 @@ fun PantallaPedidosAtencion(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // HU12: MODIFICADO - Bloquear actualizacion durante operaciones
             Button(
-                onClick = { actualizacion++ },
-                enabled = !cargando,
+                onClick = {
+                    if (!cargando && pedidoProcesandoId == null) {
+                        mensajeErrorAccion = ""
+                        mensajeExito = ""
+                        actualizarPedidos()
+                    }
+                },
+                enabled = !cargando && pedidoProcesandoId == null,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = NaranjaPedidos
                 )
@@ -164,16 +425,18 @@ fun PantallaPedidosAtencion(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            // HU09: Mostrar confirmacion del envio
 
-            if (mensajeExito.isNotBlank()){
+            // HU09 y HU12: Mostrar confirmacion de envio o entrega
+            if (mensajeExito.isNotBlank()) {
                 Text(
                     text = mensajeExito,
                     color = Color(0xFF2E7D32),
                     fontWeight = FontWeight.Medium
                 )
+
                 Spacer(modifier = Modifier.height(8.dp))
             }
+
             if (cargando) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth()
@@ -185,6 +448,16 @@ fun PantallaPedidosAtencion(
                     text = mensajeError,
                     color = Color.Red
                 )
+            }
+
+            // HU12: AGREGADO - Mostrar errores de operaciones
+            if (mensajeErrorAccion.isNotBlank()) {
+                Text(
+                    text = mensajeErrorAccion,
+                    color = Color.Red
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             if (!cargando &&
@@ -277,11 +550,18 @@ fun PantallaPedidosAtencion(
                                 modifier = Modifier.height(10.dp)
                             )
 
+                            // HU12: MODIFICADO - Bloquear modificaciones
+                            // mientras exista una operacion en curso
                             Button(
                                 onClick = {
-                                    pedidoSeleccionado = pedido
+                                    if (accionesDisponibles() &&
+                                        pedido.modificable
+                                    ) {
+                                        pedidoSeleccionado = pedido
+                                    }
                                 },
-                                enabled = pedido.modificable,
+                                enabled = pedido.modificable &&
+                                        accionesDisponibles(),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = NaranjaPedidos
                                 )
@@ -293,73 +573,37 @@ fun PantallaPedidosAtencion(
                                         "No modificable"
                                 )
                             }
-                            //HU09: Enviar pedido a cocina
+
+                            // HU09: Enviar pedido a cocina
+                            // HU12: MODIFICADO - Utilizar funcion compartida
                             if (pedido.estado == "REGISTRADO") {
 
                                 Spacer(
                                     modifier = Modifier.height(8.dp)
                                 )
+
                                 Button(
                                     onClick = {
-                                        scope.launch {
-                                            pedidoEnviandoId = pedido.pedidoId
-                                            mensajeError = ""
-                                            mensajeExito = ""
-
-                                            try {
-                                                val respuesta =
-                                                    RetrofitClient.api.enviarPedidoACocina(
-                                                        pedidoId = pedido.pedidoId,
-                                                        token = "Bearer $token"
-                                                    )
-                                                if (respuesta.isSuccessful){
-                                                    mensajeExito =
-                                                        respuesta.body()?.mensaje
-                                                            ?: "Pedido enviado a cocina correctamente"
-                                                    //Actualizar los pedidos
-                                                    //para mostrar el nuevo estado
-                                                    actualizacion++
-
-                                               } else{
-                                                   mensajeError =
-                                                       when (respuesta.code()){
-                                                           400 -> "El pedido no tiene productos váñidos"
-                                                           401 -> "Tu sesión ha expirado"
-                                                           403 -> "No tienes permiso para enviar pedidos"
-                                                           404 -> "No se encontró el pedido"
-                                                           409 -> "El pedido ya fue enviado o no permite envíos"
-                                                           else -> "Error al enviar pedido (${respuesta.code()})"
-                                                       }
-                                               }
-
-                                            } catch (error: IOException){
-                                                mensajeError=
-                                                    "No se pudo conectar con el servidor"
-                                            } catch (error: CancellationException){
-                                                throw error
-                                            } catch (error: Exception){
-                                                mensajeError =
-                                                    "Ocurrió un error al enviar el pedido"
-                                            } finally {
-                                                pedidoEnviandoId=null
-                                            }
-                                    }
-
+                                        ejecutarAccionPedido(
+                                            pedidoId = pedido.pedidoId,
+                                            entregar = false
+                                        )
                                     },
-                                    enabled = pedidoEnviandoId == null,
+                                    enabled = accionesDisponibles(),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFF388E3C)
                                     )
-                                ){
+                                ) {
                                     Text(
-                                        if (pedidoEnviandoId == pedido.pedidoId)
+                                        if (pedidoProcesandoId == pedido.pedidoId)
                                             "Enviando..."
-
                                         else
                                             "Enviar a cocina"
                                     )
                                 }
-                            } else if (pedido.estado == "ENVIADO"){
+
+                            } else if (pedido.estado == "ENVIADO") {
+
                                 Spacer(
                                     modifier = Modifier.height(8.dp)
                                 )
@@ -369,7 +613,72 @@ fun PantallaPedidosAtencion(
                                     color = Color(0xFF2E7D32),
                                     fontWeight = FontWeight.Bold
                                 )
+
+                                // HU12: AGREGADO - Mostrar pedido en preparacion
+                            } else if (pedido.estado == "EN_PREPARACION") {
+
+                                Spacer(
+                                    modifier = Modifier.height(8.dp)
+                                )
+
+                                Text(
+                                    text = "Pedido en preparación",
+                                    color = Color(0xFFF57C00),
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                // HU12: AGREGADO - Permitir entregar pedidos listos
+                            } else if (pedido.estado == "LISTO") {
+
+                                Spacer(
+                                    modifier = Modifier.height(8.dp)
+                                )
+
+                                Text(
+                                    text = "Pedido listo para entregar",
+                                    color = Color(0xFF2E7D32),
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Spacer(
+                                    modifier = Modifier.height(8.dp)
+                                )
+
+                                Button(
+                                    onClick = {
+                                        if (accionesDisponibles()) {
+                                            pedidoConfirmarEntregaId =
+                                                pedido.pedidoId
+                                        }
+                                    },
+                                    enabled = accionesDisponibles(),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NaranjaPedidos
+                                    )
+                                ) {
+                                    Text(
+                                        if (pedidoProcesandoId == pedido.pedidoId)
+                                            "Entregando..."
+                                        else
+                                            "Entregar pedido"
+                                    )
+                                }
+
+                                // HU12: AGREGADO - Mostrar pedido entregado
+                            } else if (pedido.estado == "ENTREGADO") {
+
+                                Spacer(
+                                    modifier = Modifier.height(8.dp)
+                                )
+
+                                Text(
+                                    text = "Pedido entregado",
+                                    color = Color(0xFF2E7D32),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
+
+                            // FIN DE LOS CAMBIOS DE ESTADO - HU12
                         }
                     }
                 }

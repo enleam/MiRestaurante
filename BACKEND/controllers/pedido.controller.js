@@ -250,11 +250,59 @@ async function actualizarEstadoPedidoCocina(req, res) {
     }
     
 }
+
+// HU12
+async function entregarPedido(req, res) {
+    try {
+        // Obtener el ID del pedido desde la URL
+        const { pedidoId } = req.params;
+
+        // Obtener el mozo autenticado desde el JWT
+        const mozoId = req.usuario?.usuarioId;
+
+        // Verificar que el usuario este autenticado
+        if (!mozoId) {
+            return res.status(401).json({
+                mensaje: "Usuario no autenticado"
+            });
+        }
+
+        // Registrar la entrega mediante el servicio
+        const pedido = await pedidoService.entregarPedido(
+            pedidoId,
+            mozoId
+        );
+
+        // Responder cuando la entrega sea exitosa
+        return res.status(200).json({
+            mensaje: "Pedido entregado correctamente",
+            pedido
+        });
+
+    } catch (error) {
+
+        // Manejar errores de validacion y reglas de negocio
+        if (error.status) {
+            return res.status(error.status).json({
+                mensaje: error.message
+            });
+        }
+
+        // Manejar errores inesperados
+        console.error("Error al entregar pedido:", error);
+
+        return res.status(500).json({
+            mensaje: "Error interno al registrar la entrega del pedido"
+        });
+    }
+}
+
 module.exports = {
     registrarPedido,
     modificarPedido,
     listarPedidosPorAtencion,
     enviarPedidoACocina,
     listarPedidosCocina,
-    actualizarEstadoPedidoCocina
+    actualizarEstadoPedidoCocina,
+    entregarPedido // HU12: AGREGADO
 };

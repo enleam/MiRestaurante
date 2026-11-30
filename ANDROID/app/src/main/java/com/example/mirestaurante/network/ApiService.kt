@@ -102,4 +102,10 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body datos: ActualizarEstadoPedidoRequest
     ): Response<ActualizarEstadoPedidoResponse>
+    //HU12: AGREGADO - Registrar entrega del pedido
+    @PATCH("api/pedidos/{pedidoId}/entregar")
+    suspend fun entregarPedido(
+        @Header("Authorization") token: String,
+        @Path("pedidoId") pedidoId: Int
+    ): Response<EntregarPedidoResponse>
 }
