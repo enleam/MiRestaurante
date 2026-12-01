@@ -297,6 +297,51 @@ async function entregarPedido(req, res) {
     }
 }
 
+/*HU13: AGREGADO - Cancelar pedido desde el mozo*/
+async function  cancelarPedido(req, res) {
+    try{
+        //Obtener el ID del pedido desde la URL 
+        const{pedidoId} = req.params;
+
+        //Obtener el mozo autenticado desde el JWT
+        const mozoId = req.usuario?.usuarioId;
+
+        //Verificar que el usuario este autenticado
+        if(!mozoId){
+            return res.status(401).json({
+                mensaje: "Usuario no autenticado"
+            });
+        }
+
+        //Cancelar el pedidoo mediante el servicio
+        const pedido = await pedidoService.cancelarPedido(
+            pedidoId,
+            mozoId
+        );
+
+        //Responder cuando el pedido se cancele correctamente
+        return res.status(200).json({
+            mensaje: "Pedido cancelado correctamente",
+            pedido
+        });
+    }catch (error){
+        //HU13: Manejar errores de validacion y reglas de negocio
+        if (error.status){
+            return res.status(error.status).json({
+                mensaje: error.message
+            });
+        }
+
+        //HU13: Manejar errores inesperados
+        console.error("Error al cancelar pedido:", error);
+
+        return res.status(500).json({
+            mensaje: "Error interno al cancelar el pedido"
+        });
+    }
+    
+}
+
 module.exports = {
     registrarPedido,
     modificarPedido,
@@ -304,5 +349,6 @@ module.exports = {
     enviarPedidoACocina,
     listarPedidosCocina,
     actualizarEstadoPedidoCocina,
-    entregarPedido // HU12: AGREGADO
+    entregarPedido, // HU12: AGREGADO
+    cancelarPedido
 };

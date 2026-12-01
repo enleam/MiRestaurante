@@ -52,6 +52,14 @@ router.patch(
     pedidoController.entregarPedido
 );
 
+//HU13: AGREGADO - Cancelar pedido desde el mozo
+router.patch(
+    "/:pedidoId/cancelar",
+    verificarToken,
+    permitirRoles("MOZO"),
+    pedidoController.cancelarPedido
+);
+
 router.put(
     "/:pedidoId",
     verificarToken,

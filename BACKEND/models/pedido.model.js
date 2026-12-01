@@ -1081,6 +1081,161 @@ async function entregarPedido(pedidoId, mozoId) {
     }
 }
 
+/*HU13: AGREGADO - Cancelar pedido desde el mozo*/
+
+async function cancelarPedido(pedidoId, mozoId) {
+
+    //Validar identificadores compatibles con INT de SQL Server
+    if(
+        !Number.isSafeInteger(pedidoId) || pedidoId <=0 ||
+        pedidoId > 2147483647 ||
+        !Number.isSafeInteger(mozoId) || mozoId <=0 ||
+        mozoId > 2147483647
+    ){
+        const error = new Error("Identificadores invalidos");
+        error.status = 400;
+        throw error;
+    }
+    
+    const transaccion = new sql.Transaction();
+    let transaccionActiva = false;
+
+    try{
+        await transaccion.begin();
+        transaccionActiva = true;
+
+        //HU13: Verificar que el usuario sea un mozo activo
+        const usuario = await new sql.Request(transaccion)
+            .input("mozoId", sql.Int, mozoId)
+            .query(`
+                SELECT u.usuario_id
+                FROM seguridad.Usuario u WITH (HOLDLOCK)
+                INNER JOIN seguridad.Rol r WITH (HOLDLOCK)
+                    ON r.rol_id = u.rol_id
+                WHERE u.usuario_id = @mozoId
+                    AND u.estado = N'ACTIVO'
+                    AND r.nombre = N'MOZO'
+                `);
+
+            if(usuario.recordset.length === 0){
+                const error = new Error(
+                    "Usuario mozo no autorizado"
+                );
+                error.status = 403;
+                throw error;
+            }
+
+            //HU13: Verificar propiedad del pedido y bloquear registros
+            const consultaPedido = await new sql.Request(transaccion)
+                .input("pedidoId", sql.Int, pedidoId)
+                .input("mozoId", sql.Int, mozoId)
+                .query(`
+                    SELECT 
+                        p.pedido_id AS pedidoId,
+                        p.atencion_id AS atencionId,
+                        p.estado,
+                        a.estado AS estadoAtencion,
+                        m.numero AS mesaNumero
+                    FROM pedidos.Pedido p WITH (UPDLOCK, HOLDLOCK)
+                    INNER JOIN salon.AtencionMesa a WITH (UPDLOCK, HOLDLOCK)
+                        ON a.atencion_id = p.atencion_id
+                    INNER JOIN salon.Mesa m
+                        ON m.mesa_id = a.mesa_id
+                    WHERE p.pedido_id = @pedidoId
+                        AND p.registrado_por_id = @mozoId
+                        AND a.mozo_id = @mozoId
+                    `);
+
+            if(consultaPedido.recordset.length === 0){
+                const error = new Error(
+                    "El pedido no existe o no pertenece al mozo"
+                );
+                error.status = 404;
+                throw error;
+            }
+
+            const pedido = consultaPedido.recordset[0];
+
+            //HU13: Verificar que la atencion permanezca abierta
+            if(pedido.estadoAtencion !== "ABIERTA"){
+                const error = new Error(
+                    "La atencion ya no esta abierta"
+                );
+                error.status = 409;
+                throw error;
+            }
+
+            //HU13: Evitar cancelar un pedido previamente cancelado
+            if(pedido.estado === "CANCELADO"){
+                const error = new Error(
+                    "El pedido ya fue cancelado"
+                );
+                error.status = 409;
+                throw error;
+            }
+
+            //HU13: Solo permitir cancelar pedidos REGISTRADO o ENVIADO
+            if(
+                pedido.estado !== "REGISTRADO" &&
+                pedido.estado !== "ENVIADO"
+            ){
+                const error = new Error(
+                    "El pedido ya inicio su preparacion o no permite cancelaciones"
+                );
+                error.status = 409;
+                throw error;
+            }
+
+            //HU13: Actualizar el estado del pedido a CANCELADO
+            const resultado = await new sql.Request(transaccion)
+                .input("pedidoId", sql.Int, pedidoId)
+                .input("mozoId", sql.Int, mozoId)
+                .input("estadoActual", sql.NVarChar(20), pedido.estado)
+                .query(`
+                    UPDATE pedidos.Pedido
+                    SET estado = N'CANCELADO'
+                    OUTPUT
+                        INSERTED.pedido_id AS pedidoId,
+                        INSERTED.atencion_id AS atencionId,
+                        INSERTED.estado,
+                        INSERTED.fecha_registro AS fechaRegistro
+                    WHERE pedido_id = @pedidoId
+                        AND registrado_por_id = @mozoId
+                        AND estado = @estadoActual
+                    `);
+            if(resultado.recordset.length === 0){
+                const error = new Error(
+                    "No se pudo cancelar el pedido"
+                );
+                error.status = 409;
+                throw error;
+            }
+
+            //HU13: Confirmar la transaccion
+            await transaccion.commit();
+            transaccionActiva = false;
+
+            return{
+                ...resultado.recordset[0],
+                mesaNumero: pedido.mesaNumero
+            };
+    } catch (error) {
+        //HU13: Revertir la operacion si ocurre un error
+        if (transaccionActiva){
+            try{
+                await transaccion.rollback();
+            } catch (rollbackError){
+                console.error(
+                    "Error al revertir cancelacion del pedido",
+                    rollbackError
+                );
+            }
+        }
+
+        throw error;
+    }
+}
+
 module.exports = {
     registrarPedido,
     modificarPedido,
@@ -1088,5 +1243,6 @@ module.exports = {
     enviarPedidoACocina,
     listarPedidosCocina,
     actualizarEstadoPedidoCocina,
-    entregarPedido
+    entregarPedido,
+    cancelarPedido
 };

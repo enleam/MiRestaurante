@@ -262,6 +262,34 @@ async function entregarPedido(pedidoId, mozoId) {
 
 /* FIN DEL BLOQUE AGREGADO - HU12 */
 
+/*HU13: AGREGADO - Cancelar un pedido desde el mozo*/
+async function cancelarPedido(pedidoId, mozoId) {
+
+    //Convertir los identificadores a numeros
+    const idPedido = Number(pedidoId);
+    const idMozo = Number(mozoId);
+
+    //Validar el ID del pedido
+    if(
+        !Number.isSafeInteger(idPedido) ||
+        idPedido <= 0 ||
+        idPedido > 2147483647
+    ){
+        throw crearError(
+            "El ID del pedido es invalido",
+            400
+        );
+    }
+
+    //HU13: Ejecutar la cancelacion mediante el modelo
+    const pedido = await pedidoModel.cancelarPedido(
+        idPedido,
+        idMozo
+    );
+    //HU13: Retornar el pedido cancelado
+    return pedido;
+}
+
 module.exports = {
     registrarPedido,
     modificarPedido,
@@ -269,5 +297,6 @@ module.exports = {
     enviarPedidoACocina,
     listarPedidosCocina,
     actualizarEstadoPedidoCocina,
-    entregarPedido //HU12: AGREGADO
+    entregarPedido, //HU12: AGREGADO
+    cancelarPedido //HU13
 };
