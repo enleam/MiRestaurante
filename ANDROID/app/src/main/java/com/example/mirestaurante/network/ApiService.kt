@@ -83,7 +83,7 @@ interface ApiService {
     ): Response<ModificarPedidoResponse>
 
     //HU09: Enviar pedido a cocina
-    @PATCH ("api/pedidos/{pedidoId}/enviar")
+    @PATCH("api/pedidos/{pedidoId}/enviar")
     suspend fun enviarPedidoACocina(
         @Path("pedidoId") pedidoId: Int,
         @Header("Authorization") token: String
@@ -102,10 +102,18 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body datos: ActualizarEstadoPedidoRequest
     ): Response<ActualizarEstadoPedidoResponse>
+
     //HU12: AGREGADO - Registrar entrega del pedido
     @PATCH("api/pedidos/{pedidoId}/entregar")
     suspend fun entregarPedido(
         @Header("Authorization") token: String,
         @Path("pedidoId") pedidoId: Int
     ): Response<EntregarPedidoResponse>
+
+    //HU13: AGREGADO - Cancelar un pedido desde el mozo
+    @PATCH("api/pedidos/{pedidoId}/cancelar")
+    suspend fun cancelarPedido(
+        @Header("Authorization") token: String,
+        @Path("pedidoId") pedidoId: Int
+    ): Response<CancelarPedidoResponse>
 }

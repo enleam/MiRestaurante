@@ -138,3 +138,18 @@ data class EntregarPedidoResponse(
     val mensaje: String,
     val pedido: PedidoEntregado
 )
+
+//HU13: AGREGADO - Información del pedido cancelado
+data class PedidoCancelado(
+    val pedidoId: Int,
+    val atencionId: Int,
+    val estado: String,
+    val fechaRegistro: String,
+    val mesaNumero: Int
+)
+
+//HU13: AGREGADO - Respuesta del backend al cancelar un pedido
+data class CancelarPedidoResponse(
+    val mensaje: String,
+    val pedido: PedidoCancelado
+)

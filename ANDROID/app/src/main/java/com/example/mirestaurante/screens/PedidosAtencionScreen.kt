@@ -58,6 +58,11 @@ fun PantallaPedidosAtencion(
         mutableStateOf<Int?>(null)
     }
 
+    //HU13: AGREGADO - Pedido seleccionado para confirmar cancelacion
+    var pedidoConfirmarCancelacionId by remember {
+        mutableStateOf<Int?>(null)
+    }
+
     var actualizacion by remember {
         mutableIntStateOf(0)
     }
@@ -295,6 +300,117 @@ fun PantallaPedidosAtencion(
         }
     }
 
+    //HU13: AGREGADO - Ejecutar la cancelacion del pedido
+    fun ejecutarCancelacionPedido(pedidoId: Int) {
+
+        //Verificar disponibilidad de operaciones
+        if (!accionesDisponibles()) {
+            return
+        }
+        val pedidoActual = pedidos.firstOrNull {
+            it.pedidoId == pedidoId
+        } ?: return
+        //Verificar que el pedido permita cancelaciones
+        if (
+            pedidoActual.estado != "REGISTRADO" &&
+            pedidoActual.estado != "ENVIADO"
+        ){
+            mensajeErrorAccion =
+                "El pedido ya no permite cancelaciones"
+
+            actualizarPedidos()
+            return
+
+        }
+
+        //Bloquear operaciones simultaneas
+        pedidoProcesandoId = pedidoId
+        mensajeErrorAccion = ""
+        mensajeExito = ""
+
+        scope.launch {
+            try {
+                //HU13: Ejecutar el endpoint de cancelacion
+                val respuesta =
+                    RetrofitClient.api.cancelarPedido(
+                        token = "Bearer $token",
+                        pedidoId = pedidoId
+                    )
+                if (respuesta.isSuccessful){
+                    val datos = respuesta.body()
+                    //Verificar que el backend confirme la cancelacion
+                    if (
+                        datos != null &&
+                        datos.pedido.estado == "CANCELADO"
+                    ){
+                        mensajeExito =
+                            datos.mensaje.ifBlank {
+                                "Pedido cancelado correctamente"
+                            }
+
+                        //HU13: Actualizar el pedido localmente
+                        pedidos = pedidos.map { pedido ->
+                            if (pedido.pedidoId == pedidoId){
+                                pedido.copy(
+                                    estado = "CANCELADO",
+                                    modificable = false
+                                )
+                            } else {
+                                pedido
+                            }
+
+                        }
+                    } else {
+                        mensajeErrorAccion =
+                            "No se pudo confirmar la cancelación del pedido"
+                    }
+
+                    //HU13: Sincronizar nuevamente con el backend
+                    actualizarPedidos()
+                } else {
+                    //HU13: Manejar errores de cancelacion
+                    mensajeErrorAccion = when (respuesta.code()){
+                        400 -> "El identificador del pedido es inválido"
+
+                        401 -> "Tu sesión ha expirado"
+
+                        403 -> "No tienes permiso para cancelar pedidos"
+
+                        404 -> "No se encontró el pedido o no te pertenece"
+
+                        409 -> "El pedido ya no permite cancelaciones o la atención está cerrada"
+
+                        else -> "Error al cancelar pedido (${respuesta.code()})"
+                    }
+
+                    // HU13: Actualizar cuando exista conflicta o no se encuentre
+                    if (
+                        respuesta.code() == 404 ||
+                        respuesta.code() == 409
+                    ){
+                        actualizarPedidos()
+                    }
+                }
+            }catch (error: IOException){
+                mensajeErrorAccion =
+                    "No se pudo confirmar la cancelación. Verifica tu conexión"
+            // HU13: Consultar el estado real del pedido
+            actualizarPedidos()
+            } catch (error: CancellationException){
+                throw error
+
+            } catch (error: Exception){
+                mensajeErrorAccion =
+                    "Ocurrió un error al cancelar el pedido"
+
+                actualizarPedidos()
+            } finally {
+                //HU13: Liberar el bloque de operaciones
+                pedidoProcesandoId = null
+            }
+        }
+    }
+
     // HU08: Abrir la pantalla de modificación
     val pedidoEditar = pedidoSeleccionado
 
@@ -369,6 +485,52 @@ fun PantallaPedidosAtencion(
         )
     }
 
+    //HU13: AGREGADO - Dialogo de confirmación de cancelacion
+    val pedidoCancelarId = pedidoConfirmarCancelacionId
+
+    if(pedidoCancelarId != null){
+        AlertDialog(
+            onDismissRequest = {
+                pedidoConfirmarCancelacionId = null
+            },
+            title = {
+                Text("Confirmar cancelación")
+            },
+            text ={
+                Text(
+                    "¿Estás seguro de que deseas cancelar el pedido N° " +
+                            "$pedidoCancelarId? Esta acción no se puede deshacer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pedidoConfirmarCancelacionId = null
+
+                        //HU13: Ejecutar cancelacion despues de confirmar
+                        ejecutarCancelacionPedido(pedidoCancelarId)
+                    },
+                    enabled = accionesDisponibles()
+                ) {
+                    Text("Sí, cancelar pedido",
+                        color = Color(0xFFC62828)
+                        )
+                }
+            },
+
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pedidoConfirmarCancelacionId =null
+                    }
+                ) {
+                    Text("No, volver")
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+
     Scaffold(
         containerColor = Color.White
     ) { padding ->
@@ -426,7 +588,7 @@ fun PantallaPedidosAtencion(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // HU09 y HU12: Mostrar confirmacion de envio o entrega
+            // HU09, HU12 y HU13: Mostrar confirmacion de operaciones
             if (mensajeExito.isNotBlank()) {
                 Text(
                     text = mensajeExito,
@@ -550,24 +712,28 @@ fun PantallaPedidosAtencion(
                                 modifier = Modifier.height(10.dp)
                             )
 
-                            // HU12: MODIFICADO - Bloquear modificaciones
-                            // mientras exista una operacion en curso
+                            // HU12 y HU13: MODIFICADO - Bloquear modificaciones
+                            // cuando el pedido no permita modificaciones
                             Button(
                                 onClick = {
                                     if (accionesDisponibles() &&
-                                        pedido.modificable
+                                        pedido.modificable &&
+                                        pedido.estado != "CANCELADO"
                                     ) {
                                         pedidoSeleccionado = pedido
                                     }
                                 },
                                 enabled = pedido.modificable &&
+                                        pedido.estado != "CANCELADO" &&
                                         accionesDisponibles(),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = NaranjaPedidos
                                 )
                             ) {
                                 Text(
-                                    if (pedido.modificable)
+                                    if (pedido.modificable &&
+                                        pedido.estado != "CANCELADO"
+                                    )
                                         "Modificar pedido"
                                     else
                                         "No modificable"
@@ -601,7 +767,31 @@ fun PantallaPedidosAtencion(
                                             "Enviar a cocina"
                                     )
                                 }
+                                //HU13: AGREGADO - Cancelar pedidos registrados
 
+                                Spacer(
+                                    modifier = Modifier.height(8.dp)
+                                )
+
+                                Button(
+                                    onClick = {
+                                        if (accionesDisponibles()) {
+                                            pedidoConfirmarCancelacionId =
+                                                pedido.pedidoId
+                                        }
+                                    },
+                                    enabled = accionesDisponibles(),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFC62828)
+                                    )
+                                ) {
+                                    Text(
+                                        if (pedidoProcesandoId == pedido.pedidoId)
+                                            "Cancelando..."
+                                        else
+                                            "Cancelar pedido"
+                                    )
+                                }
                             } else if (pedido.estado == "ENVIADO") {
 
                                 Spacer(
@@ -614,6 +804,29 @@ fun PantallaPedidosAtencion(
                                     fontWeight = FontWeight.Bold
                                 )
 
+                            //HU13: AGREGADO - Cancelar pedidos enviados
+                            Spacer(
+                                modifier = Modifier.height(8.dp)
+                            )
+
+                            Button(
+                                onClick = {
+                                    if (accionesDisponibles()) {
+                                        pedidoConfirmarCancelacionId = pedido.pedidoId
+                                    }
+                                },
+                                enabled = accionesDisponibles(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFC62828)
+                                )
+                            ) {
+                                Text(
+                                    if (pedidoProcesandoId == pedido.pedidoId)
+                                        "Cancelando..."
+                                    else
+                                        "Cancelar pedido"
+                                )
+                            }
                                 // HU12: AGREGADO - Mostrar pedido en preparacion
                             } else if (pedido.estado == "EN_PREPARACION") {
 
@@ -676,9 +889,21 @@ fun PantallaPedidosAtencion(
                                     color = Color(0xFF2E7D32),
                                     fontWeight = FontWeight.Bold
                                 )
+
+                                //HU13: AGREGADO - Mostrar pedido cancelado
+                            } else if (pedido.estado == "CANCELADO"){
+
+                                Spacer(
+                                    modifier = Modifier.height(8.dp)
+                                )
+                                Text(
+                                    text = "Pedido cancelado",
+                                    color = Color(0xFFC62828),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
 
-                            // FIN DE LOS CAMBIOS DE ESTADO - HU12
+                            // FIN DE LOS CAMBIOS DE ESTADO - HU13
                         }
                     }
                 }
