@@ -1,4 +1,3 @@
-
 const pedidoService = require("../services/pedido.service");
 
 // HU07: Registrar un pedido
@@ -24,7 +23,6 @@ async function registrarPedido(req, res) {
             productos
         );
 
-        // Responder cuando el pedido se registre correctamente
         return res.status(201).json({
             mensaje: "Pedido registrado correctamente",
             pedido
@@ -45,6 +43,7 @@ async function registrarPedido(req, res) {
     }
 }
 
+// HU08: Modificar un pedido
 async function modificarPedido(req, res) {
     try {
         const { pedidoId } = req.params;
@@ -69,13 +68,11 @@ async function modificarPedido(req, res) {
         });
 
     } catch (error) {
-
         if (error.status) {
             return res.status(error.status).json({
                 mensaje: error.message
             });
         }
-
 
         console.error("Error al modificar pedido:", error);
 
@@ -85,45 +82,35 @@ async function modificarPedido(req, res) {
     }
 }
 
-
-/* HU08: Listar los pedidos de una atencion */
+// HU08: Listar los pedidos de una atencion
 async function listarPedidosPorAtencion(req, res) {
     try {
-        // Obtener el ID de la atencion desde la URL
         const { atencionId } = req.params;
-
-        // Obtener el mozo autenticado desde el JWT
         const mozoId = req.usuario?.usuarioId;
 
-        // Verificar que el usuario este autenticado
         if (!mozoId) {
             return res.status(401).json({
                 mensaje: "Usuario no autenticado"
             });
         }
 
-        // Consultar los pedidos mediante el servicio
         const pedidos = await pedidoService.listarPedidosPorAtencion(
             atencionId,
             mozoId
         );
 
-        // Responder con los pedidos encontrados
         return res.status(200).json({
             mensaje: "Pedidos consultados correctamente",
             pedidos
         });
 
     } catch (error) {
-
-        // Manejar errores de validacion y acceso
         if (error.status) {
             return res.status(error.status).json({
                 mensaje: error.message
             });
         }
 
-        // Manejar errores inesperados
         console.error("Error al consultar pedidos:", error);
 
         return res.status(500).json({
@@ -132,99 +119,90 @@ async function listarPedidosPorAtencion(req, res) {
     }
 }
 
-/*HU09: Enviar pedido a cocina*/
+// HU09: Enviar pedido a cocina
 async function enviarPedidoACocina(req, res) {
-    try{
-        //Obtener el ID del pedido desde la URL 
-        const{pedidoId} = req.params;
-
-        //Obtener el mozo autenticado desde el JWT
+    try {
+        const { pedidoId } = req.params;
         const mozoId = req.usuario?.usuarioId;
 
-        //Verificar que el usuario este autenticado
-        if(!mozoId){
+        if (!mozoId) {
             return res.status(401).json({
                 mensaje: "Usuario no autenticado"
             });
         }
-    //Enviar el pedido a cocina mediante el servicio
-    const pedido = await pedidoService.enviarPedidoACocina(
-        pedidoId,
-        mozoId
-    );
-    //Responder cuando el pedido se envie correctamente
-    return res.status(200).json({
-        mensaje: "Pedido enviado a cocina correctamente",
-        pedido
-    });
 
-} catch (error) {
-    if (error.status){
-        return res.status(error.status).json({
-            mensaje: error.message
-        });
-    }
-
-    console.error("Error al enviar pedido a cocina:", error);
-
-    return res.status(500).json({
-        mensaje: "Error interno al enviar el pedido a cocina"
-    });
- }
-}
-
-/*HU10: Consultar pedidos desde cocina*/
-async function listarPedidosCocina(req, res) {
-    try{
-
-        //Obtener el usuario de cocina desde el JWT
-        const cocinaId = req.usuario?.usuarioId;
-        if(!cocinaId){
-            return res.status(401).json({
-                mensaje: "Usuario no autenticado"
-            });
-        }
-        //Consultar pedidos enviados a cocina
-        const pedidos = await pedidoService.listarPedidosCocina(
-            cocinaId
+        const pedido = await pedidoService.enviarPedidoACocina(
+            pedidoId,
+            mozoId
         );
+
         return res.status(200).json({
-            mensaje: "Pedidos de cocina consultados correctamente",
-            pedidos
+            mensaje: "Pedido enviado a cocina correctamente",
+            pedido
         });
-    }catch (error){
-        if(error.status){
+
+    } catch (error) {
+        if (error.status) {
             return res.status(error.status).json({
                 mensaje: error.message
             });
         }
 
-        console.error("Error al consultar pedidos de cocina;", error);
+        console.error("Error al enviar pedido a cocina:", error);
+
         return res.status(500).json({
-            mensaje: "Error interno al consultar los pedidos de cocina"
+            mensaje: "Error interno al enviar el pedido a cocina"
         });
     }
-    
 }
 
-/*HU09 y 11: Actualizar estado del pedido desde cocina*/
-async function actualizarEstadoPedidoCocina(req, res) {
-    try{
-        //Obtener el ID del pedido desde la URL
-        const {pedidoId} = req.params;
-
-        //Obtener el nuevo estado enviado por Android
-        const {nuevoEstado} = req.body || {};
-
-        //Obtener el usuario de cocina desde el JWT
+// HU10: Consultar pedidos desde cocina
+async function listarPedidosCocina(req, res) {
+    try {
         const cocinaId = req.usuario?.usuarioId;
 
-        if(!cocinaId){
+        if (!cocinaId) {
             return res.status(401).json({
                 mensaje: "Usuario no autenticado"
             });
         }
-        //Actualizar el estado mediante el servicio
+
+        const pedidos = await pedidoService.listarPedidosCocina(
+            cocinaId
+        );
+
+        return res.status(200).json({
+            mensaje: "Pedidos de cocina consultados correctamente",
+            pedidos
+        });
+
+    } catch (error) {
+        if (error.status) {
+            return res.status(error.status).json({
+                mensaje: error.message
+            });
+        }
+
+        console.error("Error al consultar pedidos de cocina:", error);
+
+        return res.status(500).json({
+            mensaje: "Error interno al consultar los pedidos de cocina"
+        });
+    }
+}
+
+// HU11: Actualizar estado del pedido desde cocina
+async function actualizarEstadoPedidoCocina(req, res) {
+    try {
+        const { pedidoId } = req.params;
+        const { nuevoEstado } = req.body || {};
+        const cocinaId = req.usuario?.usuarioId;
+
+        if (!cocinaId) {
+            return res.status(401).json({
+                mensaje: "Usuario no autenticado"
+            });
+        }
 
         const pedido = await pedidoService.actualizarEstadoPedidoCocina(
             pedidoId,
@@ -235,23 +213,27 @@ async function actualizarEstadoPedidoCocina(req, res) {
         return res.status(200).json({
             mensaje: "Estado del pedido actualizado correctamente",
             pedido
-        })
-    } catch (error){
-        if (error.status){
+        });
+
+    } catch (error) {
+        if (error.status) {
             return res.status(error.status).json({
                 mensaje: error.message
             });
         }
-        console.error("Error al actualizar pedido de cocina", error);
+
+        console.error("Error al actualizar pedido de cocina:", error);
 
         return res.status(500).json({
             mensaje: "Error interno al actualizar el pedido"
         });
     }
-    
 }
 
-// HU12
+// ============================================================
+// HU12: CONSERVADO - REGISTRAR LA ENTREGA DE UN PEDIDO
+// ============================================================
+
 async function entregarPedido(req, res) {
     try {
         // Obtener el ID del pedido desde la URL
@@ -260,7 +242,6 @@ async function entregarPedido(req, res) {
         // Obtener el mozo autenticado desde el JWT
         const mozoId = req.usuario?.usuarioId;
 
-        // Verificar que el usuario este autenticado
         if (!mozoId) {
             return res.status(401).json({
                 mensaje: "Usuario no autenticado"
@@ -273,22 +254,18 @@ async function entregarPedido(req, res) {
             mozoId
         );
 
-        // Responder cuando la entrega sea exitosa
         return res.status(200).json({
             mensaje: "Pedido entregado correctamente",
             pedido
         });
 
     } catch (error) {
-
-        // Manejar errores de validacion y reglas de negocio
         if (error.status) {
             return res.status(error.status).json({
                 mensaje: error.message
             });
         }
 
-        // Manejar errores inesperados
         console.error("Error al entregar pedido:", error);
 
         return res.status(500).json({
@@ -297,51 +274,95 @@ async function entregarPedido(req, res) {
     }
 }
 
-/*HU13: AGREGADO - Cancelar pedido desde el mozo*/
-async function  cancelarPedido(req, res) {
-    try{
-        //Obtener el ID del pedido desde la URL 
-        const{pedidoId} = req.params;
+// ============================================================
+// HU13: CONSERVADO - CANCELAR UN PEDIDO DESDE EL MOZO
+// ============================================================
 
-        //Obtener el mozo autenticado desde el JWT
+async function cancelarPedido(req, res) {
+    try {
+        // Obtener el ID del pedido desde la URL
+        const { pedidoId } = req.params;
+
+        // Obtener el mozo autenticado desde el JWT
         const mozoId = req.usuario?.usuarioId;
 
-        //Verificar que el usuario este autenticado
-        if(!mozoId){
+        if (!mozoId) {
             return res.status(401).json({
                 mensaje: "Usuario no autenticado"
             });
         }
 
-        //Cancelar el pedidoo mediante el servicio
+        // Cancelar el pedido mediante el servicio
         const pedido = await pedidoService.cancelarPedido(
             pedidoId,
             mozoId
         );
 
-        //Responder cuando el pedido se cancele correctamente
         return res.status(200).json({
             mensaje: "Pedido cancelado correctamente",
             pedido
         });
-    }catch (error){
-        //HU13: Manejar errores de validacion y reglas de negocio
-        if (error.status){
+
+    } catch (error) {
+        if (error.status) {
             return res.status(error.status).json({
                 mensaje: error.message
             });
         }
 
-        //HU13: Manejar errores inesperados
         console.error("Error al cancelar pedido:", error);
 
         return res.status(500).json({
             mensaje: "Error interno al cancelar el pedido"
         });
     }
-    
 }
 
+// ============================================================
+// HU14: INTEGRADO - CONSULTAR EL TOTAL CONSUMIDO DE UNA MESA
+// ============================================================
+
+async function obtenerTotalConsumidoMesa(req, res) {
+    try {
+        // Obtener el ID de la mesa desde la URL
+        const { mesaId } = req.params;
+
+        // Obtener el mozo autenticado desde el JWT
+        const mozoId = req.usuario?.usuarioId;
+
+        if (!mozoId) {
+            return res.status(401).json({
+                mensaje: "Usuario no autenticado"
+            });
+        }
+
+        // Consultar el total consumido mediante el servicio
+        const consumo = await pedidoService.obtenerTotalConsumidoMesa(
+            mesaId,
+            mozoId
+        );
+
+        return res.status(200).json({
+            mensaje: "Total consumido de la mesa consultado correctamente",
+            consumo
+        });
+
+    } catch (error) {
+        if (error.status) {
+            return res.status(error.status).json({
+                mensaje: error.message
+            });
+        }
+
+        console.error("Error al consultar el total consumido:", error);
+
+        return res.status(500).json({
+            mensaje: "Error interno al consultar el total consumido"
+        });
+    }
+}
+
+//CORREGIDO: Exportar todas las funciones del controlador
 module.exports = {
     registrarPedido,
     modificarPedido,
@@ -349,6 +370,7 @@ module.exports = {
     enviarPedidoACocina,
     listarPedidosCocina,
     actualizarEstadoPedidoCocina,
-    entregarPedido, // HU12: AGREGADO
-    cancelarPedido
+    entregarPedido,             // HU12: CONSERVADO
+    cancelarPedido,             // HU13: CONSERVADO
+    obtenerTotalConsumidoMesa   // HU14: INTEGRADO
 };

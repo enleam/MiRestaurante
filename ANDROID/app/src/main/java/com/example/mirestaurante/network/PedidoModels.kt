@@ -1,8 +1,6 @@
-
 package com.example.mirestaurante.network
 
-// HU07: Registrar pedidos
-
+//HU07: Registrar pedidos
 data class ProductoPedidoRequest(
     val productoId: Int,
     val cantidad: Int
@@ -72,7 +70,7 @@ data class ModificarPedidoResponse(
     val pedido: PedidoModificado
 )
 
-//HU09: Informar del pedido enviado a cocina
+// HU09: Informar del pedido enviado a cocina
 
 data class PedidoEnviado(
     val pedidoId: Int,
@@ -81,14 +79,14 @@ data class PedidoEnviado(
     val fechaRegistro: String
 )
 
-//HU09: Respuesta del backend al enviar un pedido
+// HU09: Respuesta del backend al enviar un pedido
 
 data class EnviarPedidoResponse(
     val mensaje: String,
     val pedido: PedidoEnviado
 )
 
-//HU10: Pedido consultado desde la pantalla de cocina
+// HU10: Pedido consultado desde la pantalla de cocina
 
 data class PedidoCocina(
     val pedidoId: Int,
@@ -99,18 +97,22 @@ data class PedidoCocina(
     val productos: List<DetallePedidoResponse>,
     val total: Double
 )
-//Respuesta de consulta de pedidos de cocina
+
+// HU10: Respuesta de consulta de pedidos de cocina
+
 data class ConsultarPedidosCocinaResponse(
     val mensaje: String,
     val pedidos: List<PedidoCocina>
 )
 
-//HU11: Solicitud para actualizar el estado del pedido
+// HU11: Solicitud para actualizar el estado del pedido
+
 data class ActualizarEstadoPedidoRequest(
-    val nuevoEstado: String,
+    val nuevoEstado: String
 )
 
-//HU11: Información del pedido actualizado por cocina
+// HU11: Informacion del pedido actualizado por cocina
+
 data class PedidoEstadoCocina(
     val pedidoId: Int,
     val atencionId: Int,
@@ -119,12 +121,15 @@ data class PedidoEstadoCocina(
     val mesaNumero: Int
 )
 
-//HU11: Respuesta de actualizacion del estado
+// HU11: Respuesta de actualizacion del estado
+
 data class ActualizarEstadoPedidoResponse(
     val mensaje: String,
     val pedido: PedidoEstadoCocina
 )
-//HU12: AGREGADO - Informacion del pedido entregado
+
+// HU12: CONSERVADO - Informacion del pedido entregado
+
 data class PedidoEntregado(
     val pedidoId: Int,
     val atencionId: Int,
@@ -133,23 +138,41 @@ data class PedidoEntregado(
     val mesaNumero: Int
 )
 
-//HU12: AGREGADO - Respuesta del backend al entregar un pedido
+// HU12: CONSERVADO - Respuesta del backend al entregar un pedido
+
 data class EntregarPedidoResponse(
     val mensaje: String,
     val pedido: PedidoEntregado
 )
 
-//HU13: AGREGADO - Información del pedido cancelado
+// HU13: CONSERVADO - Informacion del pedido cancelado
+
 data class PedidoCancelado(
     val pedidoId: Int,
     val atencionId: Int,
     val estado: String,
-    val fechaRegistro: String,
     val mesaNumero: Int
 )
 
-//HU13: AGREGADO - Respuesta del backend al cancelar un pedido
+// HU13: CONSERVADO - Respuesta del backend al cancelar un pedido
+
 data class CancelarPedidoResponse(
     val mensaje: String,
     val pedido: PedidoCancelado
+)
+
+// HU14: INTEGRADO - Respuesta del total consumido de una mesa
+
+data class TotalConsumidoResponse(
+    val mensaje: String,
+    val consumo: ConsumoMesaResponse
+)
+
+// HU14: INTEGRADO - Informacion del consumo de la mesa
+
+data class ConsumoMesaResponse(
+    val mesaId: Int,
+    val mesaNumero: Int,
+    val atencionId: Int,
+    val totalConsumido: Double
 )

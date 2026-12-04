@@ -10,6 +10,7 @@ import retrofit2.http.PUT
 import retrofit2.http.PATCH
 
 interface ApiService {
+
     //Sprint 1: Inicio de sesion
     @POST("api/auth/login")
     suspend fun iniciarSesion(
@@ -68,13 +69,14 @@ interface ApiService {
         @Header("Authorization") token: String
     ): Response<AtencionAbiertaResponse>
 
+    //HU08: Consultar pedidos de una atencion
     @GET("api/pedidos/atencion/{atencionId}")
     suspend fun listarPedidosPorAtencion(
         @Path("atencionId") atencionId: Int,
         @Header("Authorization") token: String
     ): Response<ConsultarPedidosResponse>
 
-    // Modificar productos y cantidades de un pedido
+    //HU08: Modificar productos y cantidades de un pedido
     @PUT("api/pedidos/{pedidoId}")
     suspend fun modificarPedido(
         @Path("pedidoId") pedidoId: Int,
@@ -95,7 +97,7 @@ interface ApiService {
         @Header("Authorization") token: String
     ): Response<ConsultarPedidosCocinaResponse>
 
-    //HU11:Actualizar estado de preparacion del pedido
+    //HU11: Actualizar estado del pedido desde cocina
     @PATCH("api/pedidos/{pedidoId}/estado")
     suspend fun actualizarEstadoPedidoCocina(
         @Path("pedidoId") pedidoId: Int,
@@ -103,17 +105,24 @@ interface ApiService {
         @Body datos: ActualizarEstadoPedidoRequest
     ): Response<ActualizarEstadoPedidoResponse>
 
-    //HU12: AGREGADO - Registrar entrega del pedido
+    //HU12: CORREGIDO - Registrar entrega del pedido
     @PATCH("api/pedidos/{pedidoId}/entregar")
     suspend fun entregarPedido(
         @Header("Authorization") token: String,
         @Path("pedidoId") pedidoId: Int
     ): Response<EntregarPedidoResponse>
 
-    //HU13: AGREGADO - Cancelar un pedido desde el mozo
+    //HU13: CONSERVADO - Cancelar un pedido desde el mozo
     @PATCH("api/pedidos/{pedidoId}/cancelar")
     suspend fun cancelarPedido(
         @Header("Authorization") token: String,
         @Path("pedidoId") pedidoId: Int
     ): Response<CancelarPedidoResponse>
+
+    //HU14: INTEGRADO - Consultar el total consumido de una mesa
+    @GET("api/pedidos/mesa/{mesaId}/total-consumido")
+    suspend fun obtenerTotalConsumidoMesa(
+        @Path("mesaId") mesaId: Int,
+        @Header("Authorization") token: String
+    ): Response<TotalConsumidoResponse>
 }

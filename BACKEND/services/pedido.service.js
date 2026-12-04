@@ -262,32 +262,76 @@ async function entregarPedido(pedidoId, mozoId) {
 
 /* FIN DEL BLOQUE AGREGADO - HU12 */
 
-/*HU13: AGREGADO - Cancelar un pedido desde el mozo*/
+
+// ============================================================
+// HU13: CONSERVADO Y CORREGIDO - CANCELAR UN PEDIDO
+// ============================================================
+
 async function cancelarPedido(pedidoId, mozoId) {
 
-    //Convertir los identificadores a numeros
+    // Convertir los identificadores a numeros
     const idPedido = Number(pedidoId);
     const idMozo = Number(mozoId);
 
-    //Validar el ID del pedido
-    if(
+    // Validar el ID del pedido
+    if (
         !Number.isSafeInteger(idPedido) ||
         idPedido <= 0 ||
         idPedido > 2147483647
-    ){
+    ) {
         throw crearError(
             "El ID del pedido es invalido",
             400
         );
     }
 
-    //HU13: Ejecutar la cancelacion mediante el modelo
+    // HU13: AGREGADO - Validar el ID del mozo
+    if (
+        !Number.isSafeInteger(idMozo) ||
+        idMozo <= 0 ||
+        idMozo > 2147483647
+    ) {
+        throw crearError(
+            "El ID del mozo es invalido",
+            400
+        );
+    }
+
+    // Ejecutar la cancelacion mediante el modelo
     const pedido = await pedidoModel.cancelarPedido(
         idPedido,
         idMozo
     );
-    //HU13: Retornar el pedido cancelado
+
+    // Retornar el pedido cancelado
     return pedido;
+}
+
+// HU14: INTEGRADO - CONSULTAR EL TOTAL CONSUMIDO DE UNA MESA
+async function obtenerTotalConsumidoMesa(mesaId, mozoId) {
+
+    // Convertir y validar los identificadores
+    const idMesa = Number(mesaId);
+    const idMozo = Number(mozoId);
+
+    // Validar el ID de la mesa
+    if (!Number.isSafeInteger(idMesa) || idMesa <= 0) {
+        throw crearError("El ID de la mesa es invalido", 400);
+    }
+
+    // Validar el ID del mozo
+    if (!Number.isSafeInteger(idMozo) || idMozo <= 0) {
+        throw crearError("El ID del mozo es invalido", 400);
+    }
+
+    // Consultar el total consumido mediante el modelo
+    const consumo = await pedidoModel.obtenerTotalConsumidoMesa(
+        idMesa,
+        idMozo
+    );
+
+    // Retornar la informacion del consumo
+    return consumo;
 }
 
 module.exports = {
@@ -297,6 +341,7 @@ module.exports = {
     enviarPedidoACocina,
     listarPedidosCocina,
     actualizarEstadoPedidoCocina,
-    entregarPedido, //HU12: AGREGADO
-    cancelarPedido //HU13
+    entregarPedido,             // HU12: CONSERVADO
+    cancelarPedido,             // HU13: CONSERVADO Y CORREGIDO
+    obtenerTotalConsumidoMesa   // HU14: INTEGRADO
 };

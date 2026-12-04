@@ -27,6 +27,10 @@ import com.example.mirestaurante.network.RetrofitClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.IOException
+//HU14: Modelo de respuesta del consumo
+import com.example.mirestaurante.network.ConsumoMesaResponse
+//HU14: Formato de importe monetario
+import java.util.Locale
 
 //Colores del prototipo
 private val Naranja = Color(0xFFDB7C43)
@@ -96,6 +100,33 @@ fun PantallaMesas(
     //HU08: Atencion de la mesa ocupada para mostrar opciones
     var atencionOpcionesId by remember {
         mutableStateOf<Int?>(null)
+    }
+
+    //HU14: Estados para consultar el total consumido
+
+    //Mesa seleccionada para consultar su consumo
+    var mesaConsumoSeleccionada by remember {
+        mutableStateOf<Mesa?>(null)
+    }
+
+    //Información del consumo obtenida del backend
+    var consumoMesa by remember {
+        mutableStateOf<ConsumoMesaResponse?>(null)
+    }
+
+    //Controlar la carga de la consulta
+    var consultandoConsumo by remember {
+        mutableStateOf(false)
+    }
+
+    //Mensaje de error de la consulta
+    var mensajeErrorConsumo by remember {
+        mutableStateOf("")
+    }
+
+    //Controlar la ventana del consumo
+    var mostrarDialogoConsumo by remember {
+        mutableStateOf(false)
     }
 
     //HU08: Atencion para consultar pedidos existentes
@@ -563,8 +594,11 @@ fun PantallaMesas(
                                             ) {
 
                                                 //HU08: Elegir entre registrar o consultar pedidos
-                                                atencionOpcionesId =
-                                                    atencion.atencionId
+
+                                                //HU14: Guardar la mesa seleccionada para consultar su consumo
+                                                mesaConsumoSeleccionada = mesa
+
+                                                atencionOpcionesId = atencion.atencionId
 
                                             } else {
                                                 esErrorAtencion = true
@@ -623,7 +657,7 @@ fun PantallaMesas(
         }
     }
 
-    //HU08: Opciones disponibles al seleccionar una mesa ocupada
+    //HU08 y HU14: Opciones disponibles al seleccionar una mesa ocupada
     val idAtencionOpciones = atencionOpcionesId
 
     if (idAtencionOpciones != null) {
@@ -635,26 +669,228 @@ fun PantallaMesas(
                 Text("Pedidos de la mesa")
             },
             text = {
-                Text("¿Qué deseas hacer con esta atención?")
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Text("¿Qué deseas hacer con esta atención?")
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    //HU07: Registrar un pedido
+                    TextButton(
+                        onClick = {
+                            atencionOpcionesId = null
+                            atencionPedidoId = idAtencionOpciones
+                        }
+                    ) {
+                        Text("Registrar pedido", color = Naranja)
+                    }
+
+                    //HU14: Consultar el total consumido
+                    TextButton(
+                        onClick = {
+                            val mesa = mesaConsumoSeleccionada
+
+                            atencionOpcionesId = null
+                            consumoMesa = null
+                            mensajeErrorConsumo = ""
+                            mostrarDialogoConsumo = true
+
+                            if (mesa == null) {
+                                mensajeErrorConsumo =
+                                    "No se pudo identificar la mesa seleccionada"
+                            } else {
+                                scope.launch {
+                                    consultandoConsumo = true
+
+                                    try {
+                                        val respuesta =
+                                            RetrofitClient.api.obtenerTotalConsumidoMesa(
+                                                mesaId = mesa.mesaId,
+                                                token = "Bearer $token"
+                                            )
+
+                                        if (respuesta.isSuccessful) {
+                                            val datos = respuesta.body()?.consumo
+
+                                            if (datos != null) {
+                                                consumoMesa = datos
+                                            } else {
+                                                mensajeErrorConsumo =
+                                                    "El servidor no devolvió información del consumo"
+                                            }
+                                        } else {
+                                            mensajeErrorConsumo =
+                                                when (respuesta.code()) {
+                                                    400 -> "El ID de la mesa no es válido"
+                                                    401 -> "Tu sesión ha expirado"
+                                                    403 -> "No tienes permiso para consultar el consumo"
+                                                    404 -> "No se encontró una atención abierta"
+                                                    else -> "No se pudo consultar el consumo (${respuesta.code()})"
+                                                }
+                                        }
+                                    } catch (error: IOException) {
+                                        mensajeErrorConsumo =
+                                            "No se pudo conectar con el servidor"
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        mensajeErrorConsumo =
+                                            "Ocurrió un error al consultar el consumo"
+                                    } finally {
+                                        consultandoConsumo = false
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        Text("Consultar consumo", color = Naranja)
+                    }
+
+                    //HU08: Consultar y modificar pedidos
+                    TextButton(
+                        onClick = {
+                            atencionOpcionesId = null
+                            atencionConsultaId = idAtencionOpciones
+                        }
+                    ) {
+                        Text("Ver y modificar", color = Naranja)
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         atencionOpcionesId = null
-                        atencionPedidoId = idAtencionOpciones
                     }
                 ) {
-                    Text("Registrar pedido", color = Naranja)
+                    Text("Cancelar", color = GrisTexto)
+                }
+            }
+        )
+    }
+
+    // HU14: Mostrar el total consumido de una mesa
+    if (mostrarDialogoConsumo) {
+
+        AlertDialog(
+            onDismissRequest = {
+
+                mostrarDialogoConsumo = false
+                consumoMesa = null
+                mensajeErrorConsumo = ""
+                mesaConsumoSeleccionada = null
+            },
+
+            title = {
+                Text("Consumo de la mesa")
+            },
+
+            text = {
+
+                Column {
+
+                    //Mostrar indicador de carga
+                    if (consultandoConsumo) {
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                color = Naranja,
+                                strokeWidth = 3.dp
+                            )
+
+                            Spacer(
+                                modifier = Modifier.width(12.dp)
+                            )
+
+                            Text(
+                                "Consultando consumo...",
+                                color = GrisTexto
+                            )
+                        }
+
+                    } else if (mensajeErrorConsumo.isNotBlank()) {
+
+                        //Mostrar errores de consulta
+                        Text(
+                            text = mensajeErrorConsumo,
+                            color = Color(0xFFB3261E),
+                            fontSize = 14.sp
+                        )
+
+                    } else {
+
+                        //Mostrar información recibida del backend
+                        consumoMesa?.let { datos ->
+
+                            val totalFormateado =
+                                String.format(
+                                    Locale.US,
+                                    "%.2f",
+                                    datos.totalConsumido
+                                )
+
+                            Text(
+                                text = "Mesa: ${datos.mesaNumero}",
+                                fontSize = 15.sp,
+                                color = GrisTexto
+                            )
+
+                            Spacer(
+                                modifier = Modifier.height(6.dp)
+                            )
+
+                            Text(
+                                text = "Atención: ${datos.atencionId}",
+                                fontSize = 15.sp,
+                                color = GrisTexto
+                            )
+
+                            Spacer(
+                                modifier = Modifier.height(16.dp)
+                            )
+
+                            Text(
+                                text = "Total consumido",
+                                fontSize = 14.sp,
+                                color = GrisTexto
+                            )
+
+                            Spacer(
+                                modifier = Modifier.height(5.dp)
+                            )
+
+                            Text(
+                                text = "S/ $totalFormateado",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Verde
+                            )
+                        }
+                    }
                 }
             },
-            dismissButton = {
+
+            //HU14: CORREGIDO - Boton para cerrar el consumo
+            confirmButton = {
                 TextButton(
                     onClick = {
-                        atencionOpcionesId = null
-                        atencionConsultaId = idAtencionOpciones
-                    }
+                        mostrarDialogoConsumo = false
+                        consumoMesa = null
+                        mensajeErrorConsumo = ""
+                        mesaConsumoSeleccionada = null
+                    },
+                    enabled = !consultandoConsumo
                 ) {
-                    Text("Ver y modificar", color = Naranja)
+                    Text(
+                        "Cerrar",
+                        color = Naranja
+                    )
                 }
             }
         )

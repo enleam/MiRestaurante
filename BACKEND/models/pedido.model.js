@@ -1236,6 +1236,98 @@ async function cancelarPedido(pedidoId, mozoId) {
     }
 }
 
+// HU14: INTEGRADO - CONSULTAR EL TOTAL CONSUMIDO DE UNA MESA
+async function obtenerTotalConsumidoMesa(mesaId, mozoId) {
+
+    // Validar los identificadores recibidos
+    if (
+        !Number.isInteger(mesaId) || mesaId <= 0 ||
+        !Number.isInteger(mozoId) || mozoId <= 0
+    ) {
+        const error = new Error("Identificadores invalidos");
+        error.status = 400;
+        throw error;
+    }
+
+    // Consultar la atencion abierta de la mesa
+    // y verificar que pertenezca al mozo autenticado
+    const resultado = await new sql.Request()
+        .input("mesaId", sql.Int, mesaId)
+        .input("mozoId", sql.Int, mozoId)
+        .query(`
+            SELECT
+                m.mesa_id AS mesaId,
+                m.numero AS mesaNumero,
+                a.atencion_id AS atencionId,
+
+                -- HU14: Calcular el subtotal directamente
+                -- porque la columna subtotal no existe
+                CAST(
+                    COALESCE(
+                        SUM(
+                            CAST(
+                                d.cantidad * d.precio_unitario
+                                AS DECIMAL(18, 2)
+                            )
+                        ),
+                        0
+                    )
+                    AS DECIMAL(18, 2)
+                ) AS totalConsumido
+
+            FROM salon.Mesa m
+
+            INNER JOIN salon.AtencionMesa a
+                ON a.mesa_id = m.mesa_id
+
+            INNER JOIN seguridad.Usuario u
+                ON u.usuario_id = a.mozo_id
+
+            INNER JOIN seguridad.Rol r
+                ON r.rol_id = u.rol_id
+
+            -- HU14: Incluir exclusivamente pedidos entregados
+            LEFT JOIN pedidos.Pedido p
+                ON p.atencion_id = a.atencion_id
+                AND p.estado = N'ENTREGADO'
+
+            LEFT JOIN pedidos.DetallePedido d
+                ON d.pedido_id = p.pedido_id
+
+            WHERE m.mesa_id = @mesaId
+                AND m.activa = 1
+                AND a.estado = N'ABIERTA'
+                AND a.mozo_id = @mozoId
+                AND u.estado = N'ACTIVO'
+                AND r.nombre = N'MOZO'
+
+            GROUP BY
+                m.mesa_id,
+                m.numero,
+                a.atencion_id
+        `);
+
+    // Verificar que exista una atencion abierta
+    // asignada al mozo autenticado
+    if (resultado.recordset.length === 0) {
+        const error = new Error(
+            "La mesa no tiene una atencion abierta asignada a este mozo"
+        );
+        error.status = 404;
+        throw error;
+    }
+
+    const consumo = resultado.recordset[0];
+
+    // Devolver el total consumido
+    return {
+        mesaId: consumo.mesaId,
+        mesaNumero: consumo.mesaNumero,
+        atencionId: consumo.atencionId,
+        totalConsumido: Number(consumo.totalConsumido)
+    };
+}
+
 module.exports = {
     registrarPedido,
     modificarPedido,
@@ -1243,6 +1335,7 @@ module.exports = {
     enviarPedidoACocina,
     listarPedidosCocina,
     actualizarEstadoPedidoCocina,
-    entregarPedido,
-    cancelarPedido
+    entregarPedido,             // HU12: CONSERVADO
+    cancelarPedido,             // HU13: CONSERVADO
+    obtenerTotalConsumidoMesa   // HU14: INTEGRADO
 };
