@@ -1,3 +1,4 @@
+
 package com.example.mirestaurante.network
 
 import retrofit2.Response
@@ -125,4 +126,12 @@ interface ApiService {
         @Path("mesaId") mesaId: Int,
         @Header("Authorization") token: String
     ): Response<TotalConsumidoResponse>
+
+    //HU15: NUEVO - Registrar pago y cerrar atencion
+    @POST("api/ventas/atencion/{atencionId}/cerrar")
+    suspend fun cerrarAtencion(
+        @Path("atencionId") atencionId: Int,
+        @Header("Authorization") token: String,
+        @Body datos: CerrarAtencionRequest
+    ): Response<CerrarAtencionResponse>
 }

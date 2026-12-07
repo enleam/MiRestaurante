@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const express = require("express");
@@ -9,6 +10,7 @@ const atencionRoutes = require("./routes/atencion.routes");
 const catalogoRoutes = require("./routes/catalogo.routes");
 const reservaRoutes = require("./routes/reserva.routes");
 const pedidoRoutes = require("./routes/pedido.routes");
+const ventaRoutes = require("./routes/venta.routes");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -40,6 +42,9 @@ app.use("/api/reservas", reservaRoutes);
 
 //HU07: Registrar pedidos
 app.use("/api/pedidos", pedidoRoutes);
+
+//HU15:Registrar ventas y cerrar atenciones
+app.use("/api/ventas", ventaRoutes);
 
 //Iniciar el servidor
 async function iniciarServidor() {

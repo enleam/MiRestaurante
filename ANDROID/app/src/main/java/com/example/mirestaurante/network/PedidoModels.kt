@@ -1,3 +1,4 @@
+
 package com.example.mirestaurante.network
 
 //HU07: Registrar pedidos
@@ -168,11 +169,55 @@ data class TotalConsumidoResponse(
     val consumo: ConsumoMesaResponse
 )
 
-// HU14: INTEGRADO - Informacion del consumo de la mesa
+//HU14: INTEGRADO - Informacion del consumo de la mesa
 
 data class ConsumoMesaResponse(
     val mesaId: Int,
     val mesaNumero: Int,
     val atencionId: Int,
     val totalConsumido: Double
+)
+
+//HU15: NUEVO - Solicitud para cerrar una atencion
+
+data class CerrarAtencionRequest(
+    val metodoPago: String
+)
+
+//HU15: Informacion de la venta registrada
+
+data class VentaRegistrada(
+    val ventaId: Int,
+    val fechaVenta: String,
+    val total: Double,
+    val metodoPago: String
+)
+
+//HU15: Informacion del comprobante simple generado
+
+data class ComprobanteSimpleResponse(
+    val comprobanteId: Int,
+    val fechaEmision: String
+)
+
+//HU15: Informacion completa del cierre de atencion
+
+data class CierreAtencionDetalle(
+    val atencionId: Int,
+    val mesaId: Int,
+    val mesaNumero: Int,
+    val venta: VentaRegistrada,
+    val comprobante: ComprobanteSimpleResponse,
+    val pedidosCerrados: Int,
+    val pedidosCancelados: Int,
+    val estadoAtencion: String,
+    val fechaCierre: String,
+    val estadoMesa: String
+)
+
+//HU15: Respuesta del backend al cerrar una atencion
+
+data class CerrarAtencionResponse(
+    val mensaje: String,
+    val venta: CierreAtencionDetalle
 )

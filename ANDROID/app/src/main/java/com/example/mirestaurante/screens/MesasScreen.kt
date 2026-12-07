@@ -1,3 +1,4 @@
+
 package com.example.mirestaurante.screens
 
 import androidx.compose.foundation.BorderStroke
@@ -27,9 +28,15 @@ import com.example.mirestaurante.network.RetrofitClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.IOException
+
 //HU14: Modelo de respuesta del consumo
 import com.example.mirestaurante.network.ConsumoMesaResponse
-//HU14: Formato de importe monetario
+
+//HU15: Modelos para cerrar una atención
+import com.example.mirestaurante.network.CerrarAtencionRequest
+import com.example.mirestaurante.network.CierreAtencionDetalle
+
+//HU14 y HU15: Formato de importes monetarios
 import java.util.Locale
 
 //Colores del prototipo
@@ -127,6 +134,32 @@ fun PantallaMesas(
     //Controlar la ventana del consumo
     var mostrarDialogoConsumo by remember {
         mutableStateOf(false)
+    }
+
+    //HU15: Estados para registrar el método de pago y cerrar la atención
+    var atencionCierreId by remember {
+        mutableStateOf<Int?>(null)
+    }
+
+    var metodoPagoSeleccionado by rememberSaveable {
+        mutableStateOf("EFECTIVO")
+    }
+
+    var cerrandoAtencion by remember {
+        mutableStateOf(false)
+    }
+
+    var mensajeErrorCierre by remember {
+        mutableStateOf("")
+    }
+
+    var mostrarDialogoCierre by remember {
+        mutableStateOf(false)
+    }
+
+    //Resultado devuelto por el backend después del cierre
+    var resultadoCierre by remember {
+        mutableStateOf<CierreAtencionDetalle?>(null)
     }
 
     //HU08: Atencion para consultar pedidos existentes
@@ -757,6 +790,19 @@ fun PantallaMesas(
                     ) {
                         Text("Ver y modificar", color = Naranja)
                     }
+
+                    //HU15: Iniciar el proceso de cierre de atención
+                    TextButton(
+                        onClick = {
+                            atencionCierreId = idAtencionOpciones
+                            metodoPagoSeleccionado = "EFECTIVO"
+                            mensajeErrorCierre = ""
+                            atencionOpcionesId = null
+                            mostrarDialogoCierre = true
+                        }
+                    ) {
+                        Text("Cerrar atención", color = Naranja)
+                    }
                 }
             },
             confirmButton = {
@@ -891,6 +937,240 @@ fun PantallaMesas(
                         "Cerrar",
                         color = Naranja
                     )
+                }
+            }
+        )
+    }
+
+    //HU15: Seleccionar método de pago y cerrar la atención
+
+    if (mostrarDialogoCierre) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!cerrandoAtencion) {
+                    mostrarDialogoCierre = false
+                    atencionCierreId = null
+                    mensajeErrorCierre = ""
+                }
+            },
+            title = {
+                Text("Cerrar atención")
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Mesa: ${mesaConsumoSeleccionada?.numero ?: "-"}",
+                        fontSize = 14.sp,
+                        color = GrisTexto
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text("Selecciona el método de pago:")
+
+                    //HU15: Métodos aceptados por el backend
+                    listOf("EFECTIVO", "TARJETA", "YAPE", "PLIN").forEach { metodo ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !cerrandoAtencion) {
+                                    metodoPagoSeleccionado = metodo
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = metodoPagoSeleccionado == metodo,
+                                onClick = { metodoPagoSeleccionado = metodo },
+                                enabled = !cerrandoAtencion,
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = Naranja
+                                )
+                            )
+                            Text(metodo, fontSize = 14.sp)
+                        }
+                    }
+
+                    if (mensajeErrorCierre.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = mensajeErrorCierre,
+                            color = Color(0xFFB3261E),
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    if (cerrandoAtencion) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Naranja,
+                                strokeWidth = 3.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                "Registrando venta y cerrando atención...",
+                                fontSize = 12.sp,
+                                color = GrisTexto
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !cerrandoAtencion && atencionCierreId != null,
+                    onClick = {
+                        val idAtencion = atencionCierreId
+
+                        if (idAtencion != null) {
+                            scope.launch {
+                                cerrandoAtencion = true
+                                mensajeErrorCierre = ""
+
+                                try {
+                                    //HU15: POST /api/ventas/atencion/{atencionId}/cerrar
+                                    val respuesta = RetrofitClient.api.cerrarAtencion(
+                                        atencionId = idAtencion,
+                                        token = "Bearer $token",
+                                        datos = CerrarAtencionRequest(
+                                            metodoPago = metodoPagoSeleccionado
+                                        )
+                                    )
+
+                                    if (respuesta.isSuccessful) {
+                                        val datos = respuesta.body()?.venta
+
+                                        if (datos != null) {
+                                            resultadoCierre = datos
+                                            mostrarDialogoCierre = false
+                                            atencionCierreId = null
+                                            mensajeErrorCierre = ""
+                                            mesaConsumoSeleccionada = null
+
+                                            mensajeAtencion =
+                                                "Atención de la mesa ${datos.mesaNumero} cerrada correctamente"
+                                            esErrorAtencion = false
+
+                                            //HU15: Actualizar las mesas; la mesa ya debe estar LIBRE
+                                            numeroActualizacion++
+                                        } else {
+                                            mensajeErrorCierre =
+                                                "El servidor no devolvió los datos de la venta"
+                                        }
+                                    } else {
+                                        mensajeErrorCierre = when (respuesta.code()) {
+                                            400 ->
+                                                "No se pudo cerrar. Verifica el método de pago y los pedidos."
+                                            401 ->
+                                                "Tu sesión ha expirado. Inicia sesión nuevamente"
+                                            403 ->
+                                                "No tienes permiso para cerrar esta atención"
+                                            404 ->
+                                                "No se encontró una atención abierta"
+                                            409 ->
+                                                "No se puede cerrar: todos los pedidos no cancelados deben estar ENTREGADOS"
+                                            else ->
+                                                "No se pudo cerrar la atención (${respuesta.code()})"
+                                        }
+                                    }
+                                } catch (error: IOException) {
+                                    mensajeErrorCierre =
+                                        "No se pudo conectar con el servidor"
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    mensajeErrorCierre =
+                                        "Ocurrió un error al cerrar la atención"
+                                } finally {
+                                    cerrandoAtencion = false
+                                }
+                            }
+                        } else {
+                            mensajeErrorCierre =
+                                "No se pudo identificar la atención que se desea cerrar"
+                        }
+                    }
+                ) {
+                    Text(
+                        if (cerrandoAtencion) "Procesando..." else "Confirmar cierre",
+                        color = Naranja
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !cerrandoAtencion,
+                    onClick = {
+                        mostrarDialogoCierre = false
+                        atencionCierreId = null
+                        mensajeErrorCierre = ""
+                    }
+                ) {
+                    Text("Cancelar", color = GrisTexto)
+                }
+            }
+        )
+    }
+
+    //HU15: Mostrar el resumen de la venta generada
+    resultadoCierre?.let { datos ->
+        AlertDialog(
+            onDismissRequest = {
+                resultadoCierre = null
+            },
+            title = {
+                Text("Atención cerrada correctamente")
+            },
+            text = {
+                Column {
+                    val totalFormateado = String.format(
+                        Locale.US,
+                        "%.2f",
+                        datos.venta.total
+                    )
+
+                    Text(
+                        text = "Mesa: ${datos.mesaNumero}",
+                        fontSize = 14.sp,
+                        color = GrisTexto
+                    )
+                    Text(
+                        text = "Atención: ${datos.atencionId}",
+                        fontSize = 14.sp,
+                        color = GrisTexto
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text("Total de la venta", color = GrisTexto)
+                    Text(
+                        text = "S/ $totalFormateado",
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Verde
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text("Método de pago: ${datos.venta.metodoPago}")
+                    Text("Pedidos cerrados: ${datos.pedidosCerrados}")
+                    Text("Pedidos cancelados: ${datos.pedidosCancelados}")
+                    Text("Comprobante: ${datos.comprobante.comprobanteId}")
+                    Text(
+                        text = "Estado de la mesa: ${datos.estadoMesa}",
+                        color = Verde,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        resultadoCierre = null
+                    }
+                ) {
+                    Text("Aceptar", color = Naranja)
                 }
             }
         )
