@@ -54,6 +54,52 @@ async function cerrarAtencion(req, res) {
     }
 }
 
+//HU16: Consultar   comprobante simple
+async function consultarComprobante(req, res) {
+
+    try{
+        //Obtener ID del comprobante desde la URL
+        const {comprobanteId} = req.params;
+
+        //Obtener ID del mozo autenticado
+        const mozoId = req.usuario?.usuarioId;
+
+        //Verificar autenticacion
+        if(!mozoId){
+            return res.status(401).json({
+                mensaje: "Usuario no autenticado"
+            });
+        }
+
+        //Consultar comprobante mediante el servicio
+        const comprobante = await ventaService.consultarComprobante(
+            comprobanteId,
+            mozoId
+        );
+
+        return res.status(200).json({
+            mensaje: "Comprobante consultado correctamente",
+            comprobante
+        });
+    }catch (error){
+        //Errores de validación y reglas de negocio
+        if(error.status){
+            return res.status(error.status).json({
+                mensaje: error.message
+            });
+        }
+
+        //Errores inesperados
+        console.error("Error al consultar comprobante:", error);
+
+        return res.status(500).json({
+            mensaje: "Error interno al consultar el comprobante"
+        });
+    }
+    
+}
+
 module.exports = {
-    cerrarAtencion
+    cerrarAtencion,
+    consultarComprobante
 };

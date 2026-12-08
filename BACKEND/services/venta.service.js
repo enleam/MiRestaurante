@@ -9,6 +9,22 @@ function crearError(mensaje, estado) {
     return error;
 }
 
+//Validar identificadores
+function validarId(id, mensaje){
+    const valor = Number(id);
+
+    if(
+        !Number.isSafeInteger(valor) ||
+        valor <= 0 ||
+        valor > 2147483647
+    ) {
+        throw crearError(mensaje, 400);
+    }
+
+    return valor;
+}
+
+
 async function cerrarAtencion(atencionId, mozoId, metodoPago) {
 
     //Convertir identificadores a numeros
@@ -76,6 +92,32 @@ async function cerrarAtencion(atencionId, mozoId, metodoPago) {
     return resultado;
 }
 
+//HU16: Consultar comprobante simple
+
+async function consultarComprobante(comprobanteId, mozoId) {
+
+    //Validar identificar del comprobante
+    const idComprobante = validarId(
+        comprobanteId,
+        "El ID del comprobante es invalido"
+    );
+    
+    //Validar identificar del mozo
+    const idMozo = validarId(
+        mozoId,
+        "El ID del mozo es invalido"
+    );
+
+    //Consultar comprobante mediante el modelo
+    const comprobante = await ventaModel.consultarComprobante(
+        idComprobante,
+        idMozo
+    );
+
+    return comprobante;
+}
+
 module.exports = {
-    cerrarAtencion
+    cerrarAtencion,
+    consultarComprobante
 };

@@ -14,4 +14,13 @@ router.post(
     ventaController.cerrarAtencion
 );
 
+//HU16: Consultar comprobante simple de una venta
+
+router.get(
+    "/comprobante/:comprobanteId",
+    verificarToken,
+    permitirRoles("MOZO"),
+    ventaController.consultarComprobante
+);
+
 module.exports = router;

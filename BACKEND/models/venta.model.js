@@ -430,6 +430,135 @@ async function cerrarAtencion(atencionId, mozoId, metodoPago) {
     }
 }
 
+// HU16: Consultar el comprobante simple de una venta
+async function consultarComprobante(comprobanteId,mozoId) {
+   
+    //Convertir identificadores a numeros 
+    const idComprobante = Number(comprobanteId);
+    const idMozo = Number(mozoId);
+
+    //Validar el ID del comprobante
+    if(
+        !Number.isSafeInteger(idComprobante) ||
+        idComprobante <= 0 ||
+        idComprobante > 2147483647
+    ){
+        throw crearError("El ID del comprobante es invalido", 400);
+    }
+
+    //Validar el ID del mozo
+    if(
+        !Number.isSafeInteger(idMozo) ||
+        idMozo <= 0 ||
+        idMozo > 2147483647
+    ){
+        throw crearError("El ID del mozo es invalido", 400);
+    }
+
+    //Consultar encabezado y detalle del comprobante 
+    //Solo el mozo propietario de la atención puede consultarlo
+
+    const resultado = await new sql.Request()
+        .input("comprobanteId", sql.Int, idComprobante)
+        .input("mozoId", sql.Int, idMozo)
+        .query(`
+            --Encabezado del comprobante
+            SELECT 
+                c.comprobante_id AS comprobanteId,
+                c.fecha_emision AS fechaEmision,
+                v.venta_id AS ventaId,
+                v.fecha_venta AS fechaVenta,
+                v.total AS total,
+                v.metodo_pago AS metodoPago,
+                a.atencion_id AS atencionId,
+                m.numero AS mesaNumero
+            FROM ventas.ComprobanteSimple c
+            INNER JOIN ventas.Venta v
+                ON v.venta_id = c.venta_id
+            INNER JOIN salon.AtencionMesa a
+                ON a.atencion_id = v.atencion_id
+            INNER JOIN salon.Mesa m
+                ON m.mesa_id = a.mesa_id
+            WHERE c.comprobante_id = @comprobanteId
+                AND a.mozo_id = @mozoId
+                AND a.estado = N'CERRADA';
+            
+            --Productos incluidos en la venta
+            SELECT
+                p.pedido_id AS pedidoId,
+                d.detalle_id AS detalleId,
+                d.producto_id AS productoId,
+                pr.nombre AS nombre,
+                d.cantidad AS cantidad,
+                d.precio_unitario AS precioUnitario,
+                CAST(
+                    d.cantidad * d.precio_unitario
+                    AS DECIMAL(18, 2)
+                ) AS subtotal
+            FROM ventas.ComprobanteSimple c
+            INNER JOIN ventas.Venta v
+                ON v.venta_id = c.venta_id
+            INNER JOIN salon.AtencionMesa a 
+                ON a.atencion_id = v.atencion_id
+            INNER JOIN pedidos.Pedido p
+                ON p.atencion_id = a.atencion_id
+            INNER JOIN pedidos.DetallePedido d
+                ON d.pedido_id = p.pedido_id
+            INNER JOIN catalogo.Producto pr
+                ON pr.producto_id = d.producto_id
+            WHERE c.comprobante_id = @comprobanteId
+                AND a.mozo_id = @mozoId
+                AND a.estado = N'CERRADA'
+                AND p.estado = N'CERRADO'
+            ORDER BY p.pedido_id, d.detalle_id;
+        `);
+
+    const comprobante = resultado.recordsets[0]?.[0];
+    
+    //Verificar que el comprobante exista y pertenezca al mozo
+
+    if (!comprobante){
+        throw crearError(
+            "El comprobante no existe o no pertenece al mozo",
+            404
+        );
+    }
+
+    const productos = resultado.recordsets[1] || [];
+    //Verificar que existan productos asociados a la venta
+    if(productos.length === 0){
+        throw crearError(
+            "El comprobante no tiene productos registrados",
+            409
+        );
+    }
+
+    //Retornar encabezado y detalle del comprobante 
+    return{
+        comprobanteId: comprobante.comprobanteId,
+        fechaEmision: comprobante.fechaEmision,
+        atencionId: comprobante.atencionId,
+        mesaNumero: comprobante.mesaNumero,
+
+        venta: {
+            ventaId: comprobante.ventaId,
+            fechaVenta: comprobante.fechaVenta,
+            total: Number(comprobante.total),
+            metodoPago: comprobante.metodoPago
+        },
+
+        productos: productos.map(producto =>({
+            pedidoId: producto.pedidoId,
+            detalleId: producto.detalleId,
+            productoId: producto.productoId,
+            nombre: producto.nombre,
+            cantidad: producto.cantidad,
+            precioUnitario: Number(producto.precioUnitario),
+            subtotal: Number(producto.subtotal)
+        }))
+    };
+}
 module.exports = {
-    cerrarAtencion
+    cerrarAtencion,
+    consultarComprobante
 };
