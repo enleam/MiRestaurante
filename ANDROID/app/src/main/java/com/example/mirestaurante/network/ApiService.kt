@@ -134,4 +134,11 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body datos: CerrarAtencionRequest
     ): Response<CerrarAtencionResponse>
+
+    //HU16: Consultar comprobante simple
+    @GET("api/ventas/comprobante/{comprobanteId}")
+    suspend fun consultarComprobante(
+        @Path("comprobanteId") comprobanteId: Int,
+        @Header("Authorization") token: String
+    ): Response<ConsultarComprobanteResponse>
 }

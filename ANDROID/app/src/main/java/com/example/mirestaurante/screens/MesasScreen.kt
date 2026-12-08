@@ -1,4 +1,3 @@
-
 package com.example.mirestaurante.screens
 
 import androidx.compose.foundation.BorderStroke
@@ -11,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,19 +25,16 @@ import com.example.mirestaurante.R
 import com.example.mirestaurante.network.Mesa
 import com.example.mirestaurante.network.IniciarAtencionRequest
 import com.example.mirestaurante.network.RetrofitClient
+import com.example.mirestaurante.network.ConsumoMesaResponse
+import com.example.mirestaurante.network.CerrarAtencionRequest
+import com.example.mirestaurante.network.CierreAtencionDetalle
+import com.example.mirestaurante.network.ComprobanteVenta
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.IOException
-
-//HU14: Modelo de respuesta del consumo
-import com.example.mirestaurante.network.ConsumoMesaResponse
-
-//HU15: Modelos para cerrar una atención
-import com.example.mirestaurante.network.CerrarAtencionRequest
-import com.example.mirestaurante.network.CierreAtencionDetalle
-
-//HU14 y HU15: Formato de importes monetarios
 import java.util.Locale
+
+
 
 //Colores del prototipo
 private val Naranja = Color(0xFFDB7C43)
@@ -160,6 +157,19 @@ fun PantallaMesas(
     //Resultado devuelto por el backend después del cierre
     var resultadoCierre by remember {
         mutableStateOf<CierreAtencionDetalle?>(null)
+    }
+
+    //HU16: Estados para consultar y visualizar el comprobante
+    var comprobanteConsultado by remember {
+        mutableStateOf<ComprobanteVenta?>(null)
+    }
+
+    var consultandoComprobante by remember {
+        mutableStateOf(false)
+    }
+
+    var mensajeErrorComprobante by remember {
+        mutableStateOf("")
     }
 
     //HU08: Atencion para consultar pedidos existentes
@@ -1117,7 +1127,10 @@ fun PantallaMesas(
     resultadoCierre?.let { datos ->
         AlertDialog(
             onDismissRequest = {
-                resultadoCierre = null
+                if (!consultandoComprobante) {
+                    resultadoCierre = null
+                    mensajeErrorComprobante = ""
+                }
             },
             title = {
                 Text("Atención cerrada correctamente")
@@ -1162,19 +1175,295 @@ fun PantallaMesas(
                         color = Verde,
                         fontWeight = FontWeight.Medium
                     )
+
+                    //HU16: Mostrar errores al consultar el comprobante
+                    if (mensajeErrorComprobante.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = mensajeErrorComprobante,
+                            color = Color(0xFFB3261E),
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    //HU16: Indicador de consulta del comprobante
+                    if (consultandoComprobante) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = Naranja,
+                                strokeWidth = 3.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Consultando comprobante...",
+                                fontSize = 12.sp,
+                                color = GrisTexto
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        enabled = !consultandoComprobante,
+                        onClick = {
+                            resultadoCierre = null
+                            mensajeErrorComprobante = ""
+                        }
+                    ) {
+                        Text("Aceptar", color = GrisTexto)
+                    }
+                    //HU16:Consultar el comprobante generado por HU15
+
+                    TextButton(
+                        enabled = !consultandoComprobante,
+                        onClick = {
+                            scope.launch {
+                                consultandoComprobante = true
+                                mensajeErrorComprobante = ""
+
+                                try {
+                                    val respuesta =
+                                        RetrofitClient.api.consultarComprobante(
+                                            comprobanteId = datos.comprobante.comprobanteId,
+                                            token = "Bearer $token"
+                                        )
+                                    if (respuesta.isSuccessful) {
+                                        val comprobante =
+                                            respuesta.body()?.comprobante
+
+                                        if (comprobante != null) {
+                                            comprobanteConsultado = comprobante
+                                            resultadoCierre = null
+                                        } else {
+                                            mensajeErrorComprobante =
+                                                "El servidor no devolvió los datos del comprobante"
+                                        }
+                                    } else {
+                                        mensajeErrorComprobante =
+                                            when (respuesta.code()) {
+                                                400 -> "El ID del comprobante no es válido"
+                                                401 -> "Tu sesión ha expirado. Inicia sesión nuevamente"
+                                                403 -> "No tienes permiso para consultar este comprobante"
+                                                404 -> "No se encontró el comprobante o no pertenece a este mozo"
+                                                409 -> "El comprobante no tiene productos registrados"
+                                                else -> "No se pudo consultar el comprobante (${respuesta.code()})"
+                                            }
+                                    }
+                                } catch (error: IOException) {
+                                    mensajeErrorComprobante =
+                                        "No se pudo conectar con el servidor"
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    mensajeErrorComprobante =
+                                        "Ocurrió un error al consultar el comprobante"
+                                } finally {
+                                    consultandoComprobante = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(
+                            if (consultandoComprobante) "Consultando..." else "Ver comprobante",
+                            color = Naranja
+                        )
+                    }
+                }
+            }
+        )
+    }
+
+    //HU16: Visualizar el comprobante simple de la venta
+
+    comprobanteConsultado?.let { comprobante ->
+        AlertDialog(
+            onDismissRequest = {
+                comprobanteConsultado = null
+            },
+            title = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "MI RESTAURANTE",
+                        fontWeight = FontWeight.Bold,
+                        color = Naranja
+                    )
+                    Text(
+                        text = "COMPROBANTE SIMPLE",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = "Comprobante N° ${comprobante.comprobanteId}",
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = "Fecha: ${comprobante.fechaEmision.replace("T", "").take(16)}",
+                        fontSize = 13.sp,
+                        color = GrisTexto
+                    )
+
+                    Text(
+                        text = "Mesa: ${comprobante.mesaNumero}",
+                        fontSize = 13.sp,
+                        color = GrisTexto
+                    )
+
+                    Text(
+                        text = "Atención: ${comprobante.atencionId}",
+                        fontSize = 13.sp,
+                        color = GrisTexto
+                    )
+
+                    Text(
+                        text = "Venta: ${comprobante.venta.ventaId}",
+                        fontSize = 13.sp,
+                        color = GrisTexto
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = GrisBorde)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "DETALLE DE PRODUCTOS",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    comprobante.productos.forEach { producto ->
+                        val precioUnitario = String.format(
+                            Locale.US,
+                            "%.2f",
+                            producto.precioUnitario
+                        )
+
+                        val subtotal = String.format(
+                            Locale.US,
+                            "%.2f",
+                            producto.subtotal
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Text(
+                                    text = "${producto.cantidad} x ${producto.nombre}",
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "S/ ${subtotal}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+
+                            Text(
+                                text = "Precio unitario: S/ ${precioUnitario}",
+                                fontSize = 11.sp,
+                                color = GrisTexto
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider(color = GrisBorde)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    val totalComprobante = String.format(
+                        Locale.US,
+                        "%.2f",
+                        comprobante.venta.total
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "TOTAL",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "S/ ${totalComprobante}",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Verde
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "Método de pago: ${comprobante.venta.metodoPago}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "Venta registrada: ${comprobante.venta.fechaVenta.replace("T"," ").take(16)}",
+                        fontSize = 11.sp,
+                        color = GrisTexto
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "Comprobante simple de uso interno.",
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = 11.sp,
+                        color = GrisTexto
+                    )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        resultadoCierre = null
+                        comprobanteConsultado = null
                     }
                 ) {
-                    Text("Aceptar", color = Naranja)
+                    Text("Cerrar", color = Naranja)
                 }
             }
         )
     }
+
+
 
     //HU04: Cuadro de confirmacion
     val mesa = mesaSeleccionada

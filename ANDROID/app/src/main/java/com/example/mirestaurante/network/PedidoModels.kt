@@ -221,3 +221,40 @@ data class CerrarAtencionResponse(
     val mensaje: String,
     val venta: CierreAtencionDetalle
 )
+
+//HU16: Consultar comprobante simple
+
+//Respuesta general del backend
+data class ConsultarComprobanteResponse(
+    val mensaje: String,
+    val comprobante: ComprobanteVenta
+)
+
+//Información principal del comprobante
+data class ComprobanteVenta(
+    val comprobanteId: Int,
+    val fechaEmision: String,
+    val atencionId: Int,
+    val mesaNumero: Int,
+    val venta: VentaComprobante,
+    val productos: List<ProductoComprobante>
+)
+
+//Información de la venta asociada al comprobante
+data class VentaComprobante(
+    val ventaId: Int,
+    val fechaVenta: String,
+    val total: Double,
+    val metodoPago: String
+)
+
+//Productos incluidos en el comprobante
+data class ProductoComprobante(
+    val pedidoId: Int,
+    val detalleId: Int,
+    val productoId: Int,
+    val nombre: String,
+    val cantidad: Int,
+    val precioUnitario: Double,
+    val subtotal: Double
+)
