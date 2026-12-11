@@ -1,6 +1,6 @@
 const atencionService = require("../services/atencion.service");
 
-//Iniciar la atencion de una mesa
+// Inicia la atencion de una mesa y la asigna al mozo autenticado.
 async function iniciarAtencion(req, res) {
     try {
         //Obtener el ID de la mesa enviado por Android
@@ -46,7 +46,7 @@ async function iniciarAtencion(req, res) {
     }
 }
 
-//HU07: Obtener la atencion abierta de una mesa
+// HU07: Consulta la atencion abierta de una mesa para el mozo autenticado.
 async function obtenerAtencionAbierta(req, res) {
     try {
         //Obtener el ID de la mesa desde la URL

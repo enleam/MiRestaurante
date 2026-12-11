@@ -33,6 +33,7 @@ private val LightColorScheme = lightColorScheme(
     */
 )
 
+// Configura el tema visual de la aplicacion aplicando los colores claros, oscuros o dinamicos y la tipografia definida.
 @Composable
 fun MiRestauranteTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

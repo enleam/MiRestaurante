@@ -1,5 +1,6 @@
-//Verificar que el usaurio tenga un rol permitido
+// Genera un middleware que restringe el acceso a las rutas segun los roles permitidos.
 function permitirRoles(...rolesPermitidos) {
+    // Verifica la autenticacion y el rol del usuario antes de permitir el acceso a la ruta.
     return (req, res, next) => {
         //Obtener el usuario autenticado
         const usuario = req.usuario;

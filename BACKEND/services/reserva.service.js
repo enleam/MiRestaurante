@@ -1,7 +1,6 @@
-
 const reservaModel = require("../models/reserva.model");
 
-// Obtener todas las reservas registradas
+// Consulta todas las reservas registradas mediante el modelo y devuelve la lista obtenida.
 async function listarReservas() {
 
     const reservas = await reservaModel.listarReservas();

@@ -1,8 +1,6 @@
-
 const ventaService = require("../services/venta.service");
 
-//HU15: Cerrar atencion y registrar metodo de pago
-
+// HU15: Cierra la atencion de una mesa y registra la venta con el metodo de pago indicado por el mozo autenticado.
 async function cerrarAtencion(req, res) {
 
     try {
@@ -54,7 +52,7 @@ async function cerrarAtencion(req, res) {
     }
 }
 
-//HU16: Consultar   comprobante simple
+// HU16: Consulta los datos de un comprobante simple mediante su identificador y el mozo autenticado.
 async function consultarComprobante(req, res) {
 
     try{
@@ -96,7 +94,7 @@ async function consultarComprobante(req, res) {
             mensaje: "Error interno al consultar el comprobante"
         });
     }
-    
+
 }
 
 module.exports = {

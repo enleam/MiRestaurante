@@ -13,6 +13,7 @@ router.get(
     "/prueba-mozo",
     verificarToken,
     permitirRoles("MOZO"),
+    // Devuelve una respuesta exitosa cuando el usuario tiene acceso autorizado como MOZO.
     (req, res) => {
         res.status(200).json({
             mensaje: "Acceso permitido para MOZO"
@@ -25,6 +26,7 @@ router.get(
     "/prueba-cocina",
     verificarToken,
     permitirRoles("COCINA"),
+    // Devuelve una respuesta exitosa cuando el usuario tiene acceso autorizado como COCINA.
     (req, res) => {
         res.status(200).json({
             mensaje: "Acceso permitido para COCINA"

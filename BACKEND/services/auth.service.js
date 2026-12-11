@@ -3,7 +3,7 @@ const jwt = require("jsonwebtoken");
 
 const { buscarUsuarioPorCorreo } = require("../models/usuario.model");
 
-//Validar las credenciales del trabajador
+// Valida las credenciales del trabajador activo y genera un token JWT de autenticacion junto con sus datos de usuario.
 async function iniciarSesion(correo, password) {
     //Verificar que los datos sean validos
     if (typeof correo !== "string" || typeof password !== "string") {

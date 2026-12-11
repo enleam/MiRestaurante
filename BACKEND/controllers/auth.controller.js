@@ -1,6 +1,6 @@
 const { iniciarSesion } = require("../services/auth.service");
 
-//Controlador para iniciar sesion
+// Valida las credenciales del usuario y devuelve el token JWT y sus datos si el inicio de sesion es exitoso.
 async function login(req, res) {
     try {
         //Obtener los datos enviados por el usuario

@@ -1,15 +1,15 @@
-
 const ventaModel = require("../models/venta.model");
 
 //HU15: Servicio para cerrar la atencion
 
+// Crea un objeto de error personalizado con un mensaje y un codigo de estado HTTP.
 function crearError(mensaje, estado) {
     const error = new Error(mensaje);
     error.status = estado;
     return error;
 }
 
-//Validar identificadores
+// Convierte y valida un identificador numerico positivo dentro del rango permitido.
 function validarId(id, mensaje){
     const valor = Number(id);
 
@@ -25,6 +25,7 @@ function validarId(id, mensaje){
 }
 
 
+// HU15: Valida los identificadores y el metodo de pago antes de cerrar la atencion y registrar la venta.
 async function cerrarAtencion(atencionId, mozoId, metodoPago) {
 
     //Convertir identificadores a numeros
@@ -92,8 +93,7 @@ async function cerrarAtencion(atencionId, mozoId, metodoPago) {
     return resultado;
 }
 
-//HU16: Consultar comprobante simple
-
+// HU16: Valida los identificadores del comprobante y del mozo antes de consultar los datos del comprobante simple.
 async function consultarComprobante(comprobanteId, mozoId) {
 
     //Validar identificar del comprobante
@@ -101,7 +101,7 @@ async function consultarComprobante(comprobanteId, mozoId) {
         comprobanteId,
         "El ID del comprobante es invalido"
     );
-    
+
     //Validar identificar del mozo
     const idMozo = validarId(
         mozoId,

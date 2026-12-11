@@ -1,6 +1,6 @@
 const { sql, conectarBD } = require("../config/db")
 
-//Buscar un usuario por su correo
+// Busca un usuario por su correo electronico y devuelve sus datos, hash de contrasena, estado y rol, o null si no existe.
 async function buscarUsuarioPorCorreo(correo) {
     const pool = await conectarBD();
 
@@ -19,7 +19,7 @@ async function buscarUsuarioPorCorreo(correo) {
                 ON u.rol_id = r.rol_id
             WHERE u.correo = @correo
         `);
-    
+
     return resultado.recordset[0] || null;
 }
 

@@ -1,7 +1,6 @@
-
 const sql = require("mssql");
 
-// Consultar las reservas registradas
+// Consulta las reservas registradas junto con los datos del cliente y la mesa, ordenadas por fecha, hora y numero de mesa.
 async function listarReservas() {
 
     const resultado = await sql.query(`

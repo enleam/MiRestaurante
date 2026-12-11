@@ -1,6 +1,6 @@
 const sql = require("mssql");
 
-//Iniciar la atencion de una mesa libre
+// Inicia una atencion mediante una transaccion que ocupa la mesa libre y registra la atencion del mozo en la base de datos.
 async function iniciarAtencion(mesaId, mozoId) {
     const transaccion = new sql.Transaction();
     let transaccionActiva = false;
@@ -67,7 +67,7 @@ async function iniciarAtencion(mesaId, mozoId) {
     }
 }
 
-//HU07: Consultar la atencion abierta de una mesa
+// HU07: Consulta en la base de datos la atencion abierta de una mesa activa y ocupada asociada al mozo.
 async function obtenerAtencionAbierta(mesaId, mozoId) {
     const resultado = await new sql.Request()
         .input("mesaId", sql.Int, mesaId)

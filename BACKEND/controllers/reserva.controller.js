@@ -1,7 +1,6 @@
-
 const reservaService = require("../services/reserva.service");
 
-// Consultar todas las reservas registradas
+// Consulta todas las reservas registradas mediante el servicio de reservas y devuelve sus datos al cliente.
 async function listarReservas(req, res) {
     try {
         const reservas = await reservaService.listarReservas();

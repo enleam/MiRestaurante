@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 
-//Verificar que el usuario tenga un token valido
+// Valida el token JWT de la solicitud, almacena los datos del usuario autenticado y permite continuar con la siguiente funcion.
 function verificarToken(req, res, next) {
     //Obtener el token del encabezado Authotization
     const autorizacion = req.headers.authorization;
@@ -19,7 +19,7 @@ function verificarToken(req, res, next) {
             mensaje: "Formato de token incorrecto"
         });
     }
-    
+
     const token = partes[1];
 
     try {

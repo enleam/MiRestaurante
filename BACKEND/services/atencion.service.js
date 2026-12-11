@@ -1,6 +1,6 @@
 const atencionModel = require("../models/atencion.model");
 
-//Iniciar la atencion de una mesa
+// Valida los identificadores del mozo y de la mesa e inicia una atencion si la mesa esta disponible.
 async function iniciarAtencion(mesaId, mozoId) {
 
     //Convertir los identificadores a numeros
@@ -39,7 +39,7 @@ async function iniciarAtencion(mesaId, mozoId) {
     return atencion;
 }
 
-//HU07: Consultar la atencion abierta de una mesa
+// HU07: Valida los identificadores y consulta la atencion abierta de una mesa asociada al mozo.
 async function obtenerAtencionAbierta(mesaId, mozoId) {
 
     //Convertir los identificadores a numeros

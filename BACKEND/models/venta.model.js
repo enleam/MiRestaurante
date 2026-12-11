@@ -1,13 +1,12 @@
 
 const sql = require("mssql");
-// HU15: Modelo para cerrar la atencion y registrar la venta
-
+// Crea un objeto de error personalizado con un mensaje y un codigo de estado HTTP.
 function crearError(mensaje, estado) {
     const error = new Error(mensaje);
     error.status = estado;
     return error;
 }
-
+// HU15: Cierra la atencion mediante una transaccion que registra la venta, genera el comprobante, cierra los pedidos entregados y libera la mesa.
 async function cerrarAtencion(atencionId, mozoId, metodoPago) {
 
     //Convertir identificadores a numeros
@@ -430,7 +429,7 @@ async function cerrarAtencion(atencionId, mozoId, metodoPago) {
     }
 }
 
-// HU16: Consultar el comprobante simple de una venta
+// HU16: Consulta el encabezado y los productos del comprobante simple de una venta, verificando que la atencion cerrada pertenezca al mozo.
 async function consultarComprobante(comprobanteId,mozoId) {
    
     //Convertir identificadores a numeros 

@@ -1,6 +1,6 @@
 const sql = require("mssql");
 
-//obtener mesas activas
+// Consulta las mesas activas del restaurante con su capacidad y estado, ordenadas por numero de mesa.
 async function listarMesas() {
     const resultado = await sql.query(`
         SELECT
@@ -16,7 +16,7 @@ async function listarMesas() {
     return resultado.recordset;
 }
 
-//obtener mesa por id
+// Consulta una mesa activa mediante su identificador y devuelve null si no existe o esta inactiva.
 async function obtenerMesaPorId(mesaId) {
     const resultado = await new sql.Request()
         .input("mesaId", sql.Int, mesaId)

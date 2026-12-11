@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -18,7 +17,7 @@ const PORT = process.env.PORT || 3000;
 //Permitir recibir datos en formato JSON
 app.use(express.json());
 
-//Verificar que la API funciona
+// Verifica la disponibilidad de la API mediante una respuesta HTTP exitosa.
 app.get("/api/health", (req, res) => {
     res.status(200).json({
         mensaje: "Api de MiRestaurante funcionando correctamente"
@@ -46,11 +45,12 @@ app.use("/api/pedidos", pedidoRoutes);
 //HU15:Registrar ventas y cerrar atenciones
 app.use("/api/ventas", ventaRoutes);
 
-//Iniciar el servidor
+// Establece la conexion con la base de datos e inicia el servidor Express en el puerto configurado.
 async function iniciarServidor() {
     try {
         await conectarBD();
 
+        // Muestra en la terminal la direccion y el puerto del servidor iniciado.
         app.listen(PORT, () => {
             console.log(
                 `Servidor ejecutandose en http://localhost:${PORT}`

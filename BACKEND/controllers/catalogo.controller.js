@@ -1,6 +1,6 @@
 const catalogoService = require("../services/catalogo.service");
 
-// Obtener las categorias activas
+// Consulta las categorias activas del catalogo y devuelve sus datos al cliente.
 async function listarCategorias(req, res) {
     try {
         const categorias = await catalogoService.listarCategorias();
@@ -19,7 +19,7 @@ async function listarCategorias(req, res) {
     }
 }
 
-// Obtener los productos de la carta
+// Consulta los productos de la carta del restaurante y devuelve sus datos al cliente.
 async function listarProductos(req, res) {
     try {
         const productos = await catalogoService.listarProductos();

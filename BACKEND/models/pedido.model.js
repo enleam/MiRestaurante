@@ -1,6 +1,6 @@
 const sql = require("mssql");
 
-//Registrar un pedido con sus productos
+// HU07: Registra un pedido y sus productos mediante una transaccion, verificando la atencion, la disponibilidad y los precios.
 async function registrarPedido(atencionId, mozoId, productos) {
     //Validar los datos recibidos
     if (!Number.isInteger(atencionId) || atencionId <= 0) {
@@ -183,6 +183,7 @@ async function registrarPedido(atencionId, mozoId, productos) {
     }
 }
 
+// HU08: Modifica los productos y cantidades de un pedido registrado o enviado y recalcula su importe total mediante una transaccion.
 async function modificarPedido(pedidoId, mozoId, productos) {
     if(!Number.isInteger(pedidoId) || pedidoId <= 0 ||
         !Number.isInteger(mozoId) || mozoId <= 0) {
@@ -438,7 +439,7 @@ try {
 }
 }
 
-
+// HU08: Consulta los pedidos de una atencion abierta del mozo, incluyendo sus productos, subtotales y totales.
 async function listarPedidosPorAtencion(atencionId, mozoId) {
 
     if (!Number.isInteger(atencionId) || atencionId <= 0 ||
@@ -545,6 +546,7 @@ async function listarPedidosPorAtencion(atencionId, mozoId) {
 
     return Array.from(pedidosMap.values());
 }
+// HU09: Verifica la propiedad del pedido y cambia su estado de REGISTRADO a ENVIADO mediante una transaccion.
 async function enviarPedidoACocina(pedidoId, mozoId) {
 
     //Validar identificadores
@@ -660,7 +662,7 @@ async function enviarPedidoACocina(pedidoId, mozoId) {
     }
 }
 
-/*HU09: Listar pedidos enviados a cocina*/
+// HU09 y HU10: Verifica que el usuario de cocina este autorizado y consulta los pedidos enviados, en preparacion y listos de las atenciones abiertas.
 async function listarPedidosCocina(cocinaId){
     if(!Number.isSafeInteger(cocinaId) || cocinaId <= 0){
         const error = new Error("El ID de cocina es invalido");
@@ -765,8 +767,7 @@ async function listarPedidosCocina(cocinaId){
 
 }
 
-/*HU09: Actualizar estado del pedido desde cocina */
-/*HU11: Actualizar estado del pedido desde cocina */
+// HU09 y HU11: Verifica la autorizacion del personal de cocina y actualiza el estado del pedido respetando las transiciones permitidas.
 async function actualizarEstadoPedidoCocina(
     pedidoId,
     cocinaId,
@@ -918,7 +919,7 @@ async function actualizarEstadoPedidoCocina(
 }
 
 
-/* HU12: AGREGADO - Registrar entrega de un pedido desde el mozo */
+// HU12: Verifica que el pedido pertenezca al mozo autorizado y cambia su estado de LISTO a ENTREGADO mediante una transaccion.
 async function entregarPedido(pedidoId, mozoId) {
 
     // Validar identificadores compatibles con INT de SQL Server
@@ -1081,8 +1082,7 @@ async function entregarPedido(pedidoId, mozoId) {
     }
 }
 
-/*HU13: AGREGADO - Cancelar pedido desde el mozo*/
-
+// HU13: Verifica la propiedad del pedido y permite cancelar pedidos en estado REGISTRADO o ENVIADO mediante una transaccion.
 async function cancelarPedido(pedidoId, mozoId) {
 
     //Validar identificadores compatibles con INT de SQL Server
@@ -1236,7 +1236,7 @@ async function cancelarPedido(pedidoId, mozoId) {
     }
 }
 
-// HU14: INTEGRADO - CONSULTAR EL TOTAL CONSUMIDO DE UNA MESA
+// HU14: Calcula el importe total consumido de una mesa considerando exclusivamente los pedidos entregados de la atencion abierta del mozo.
 async function obtenerTotalConsumidoMesa(mesaId, mozoId) {
 
     // Validar los identificadores recibidos

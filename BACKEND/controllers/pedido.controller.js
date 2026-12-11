@@ -1,6 +1,6 @@
 const pedidoService = require("../services/pedido.service");
 
-// HU07: Registrar un pedido
+// HU07: Registra un pedido con los productos seleccionados para una atencion del mozo autenticado.
 async function registrarPedido(req, res) {
     try {
         // Obtener los datos enviados desde Android
@@ -43,7 +43,7 @@ async function registrarPedido(req, res) {
     }
 }
 
-// HU08: Modificar un pedido
+// HU08: Modifica los productos y cantidades de un pedido solicitado por el mozo autenticado.
 async function modificarPedido(req, res) {
     try {
         const { pedidoId } = req.params;
@@ -82,7 +82,7 @@ async function modificarPedido(req, res) {
     }
 }
 
-// HU08: Listar los pedidos de una atencion
+// HU08: Consulta los pedidos asociados a una atencion del mozo autenticado.
 async function listarPedidosPorAtencion(req, res) {
     try {
         const { atencionId } = req.params;
@@ -119,7 +119,7 @@ async function listarPedidosPorAtencion(req, res) {
     }
 }
 
-// HU09: Enviar pedido a cocina
+// HU09: Envia un pedido registrado a cocina para iniciar su proceso de preparacion.
 async function enviarPedidoACocina(req, res) {
     try {
         const { pedidoId } = req.params;
@@ -156,7 +156,7 @@ async function enviarPedidoACocina(req, res) {
     }
 }
 
-// HU10: Consultar pedidos desde cocina
+// HU10: Consulta los pedidos disponibles para el personal de cocina autenticado.
 async function listarPedidosCocina(req, res) {
     try {
         const cocinaId = req.usuario?.usuarioId;
@@ -191,7 +191,7 @@ async function listarPedidosCocina(req, res) {
     }
 }
 
-// HU11: Actualizar estado del pedido desde cocina
+// HU11: Actualiza el estado de un pedido segun el avance de su preparacion en cocina.
 async function actualizarEstadoPedidoCocina(req, res) {
     try {
         const { pedidoId } = req.params;
@@ -234,6 +234,7 @@ async function actualizarEstadoPedidoCocina(req, res) {
 // HU12: CONSERVADO - REGISTRAR LA ENTREGA DE UN PEDIDO
 // ============================================================
 
+// Registra la entrega de un pedido al cliente mediante el mozo autenticado.
 async function entregarPedido(req, res) {
     try {
         // Obtener el ID del pedido desde la URL
@@ -278,6 +279,7 @@ async function entregarPedido(req, res) {
 // HU13: CONSERVADO - CANCELAR UN PEDIDO DESDE EL MOZO
 // ============================================================
 
+// Procesa la cancelacion de un pedido solicitada por el mozo autenticado.
 async function cancelarPedido(req, res) {
     try {
         // Obtener el ID del pedido desde la URL
@@ -322,6 +324,7 @@ async function cancelarPedido(req, res) {
 // HU14: INTEGRADO - CONSULTAR EL TOTAL CONSUMIDO DE UNA MESA
 // ============================================================
 
+// Consulta el importe total consumido de una mesa para el mozo autenticado.
 async function obtenerTotalConsumidoMesa(req, res) {
     try {
         // Obtener el ID de la mesa desde la URL

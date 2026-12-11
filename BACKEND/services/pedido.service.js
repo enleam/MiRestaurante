@@ -1,12 +1,13 @@
-
 const pedidoModel = require("../models/pedido.model");
 
+// Crea un objeto de error personalizado con un mensaje y un codigo de estado HTTP.
 function crearError(mensaje, estado) {
     const error = new Error(mensaje);
     error.status = estado;
     return error;
 }
 
+// HU07: Valida los datos y productos de un pedido y registra el pedido en una atencion abierta del mozo.
 async function registrarPedido(atencionId, mozoId, productos) {
     if (!Number.isInteger(atencionId) || atencionId <= 0) {
         throw crearError("La atencion es invalida", 400);
@@ -76,6 +77,7 @@ async function registrarPedido(atencionId, mozoId, productos) {
     return pedido;
 }
 
+// HU08: Valida los identificadores, productos y cantidades antes de modificar un pedido existente.
 async function modificarPedido(pedidoId, mozoId, productos) {
     const idPedido = Number(pedidoId);
     const idMozo = Number(mozoId);
@@ -131,6 +133,7 @@ async function modificarPedido(pedidoId, mozoId, productos) {
     return pedido;
 }
 
+// HU08: Valida los identificadores y consulta los pedidos asociados a una atencion del mozo.
 async function listarPedidosPorAtencion(atencionId, mozoId) {
     const idAtencion = Number(atencionId);
     const idMozo = Number(mozoId);
@@ -151,7 +154,7 @@ async function listarPedidosPorAtencion(atencionId, mozoId) {
     return pedidos;
 }
 
-/* HU09: Enviar un pedido a cocina */
+// HU09: Valida los identificadores del pedido y del mozo antes de enviar el pedido a cocina.
 async function enviarPedidoACocina(pedidoId, mozoId) {
 
     //Convertir y validar los identificadores
@@ -178,6 +181,7 @@ async function enviarPedidoACocina(pedidoId, mozoId) {
 //HU10: Consultar pedidos desde cocina
 /*Modificacion: Se identifica la funcion como parte de la HU10.
   La logica implementada durante el Sprint 3 se conserva. */
+// Valida el identificador del personal de cocina y consulta los pedidos disponibles mediante el modelo.
 async function listarPedidosCocina(cocinaId) {
     const idCocina = Number(cocinaId);
 
@@ -188,7 +192,7 @@ async function listarPedidosCocina(cocinaId) {
     return await pedidoModel.listarPedidosCocina(idCocina);
 }
 
-/* HU9y11: Actualizar estado del pedido desde cocina */
+// HU09 y HU11: Valida los identificadores y permite actualizar el estado del pedido a EN_PREPARACION o LISTO.
 async function actualizarEstadoPedidoCocina(
     pedidoId,
     cocinaId,
@@ -220,6 +224,7 @@ async function actualizarEstadoPedidoCocina(
 }
 
 /* HU12: AGREGADO - Registrar la entrega de un pedido */
+// Valida los identificadores del pedido y del mozo antes de registrar la entrega al cliente.
 async function entregarPedido(pedidoId, mozoId) {
 
     //Convertir los identificadores a numeros
@@ -267,6 +272,7 @@ async function entregarPedido(pedidoId, mozoId) {
 // HU13: CONSERVADO Y CORREGIDO - CANCELAR UN PEDIDO
 // ============================================================
 
+// Valida los identificadores del pedido y del mozo antes de ejecutar la cancelacion mediante el modelo.
 async function cancelarPedido(pedidoId, mozoId) {
 
     // Convertir los identificadores a numeros
@@ -308,6 +314,7 @@ async function cancelarPedido(pedidoId, mozoId) {
 }
 
 // HU14: INTEGRADO - CONSULTAR EL TOTAL CONSUMIDO DE UNA MESA
+// Valida los identificadores de la mesa y del mozo y consulta el importe total consumido mediante el modelo.
 async function obtenerTotalConsumidoMesa(mesaId, mozoId) {
 
     // Convertir y validar los identificadores

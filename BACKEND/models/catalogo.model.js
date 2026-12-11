@@ -1,6 +1,6 @@
 const sql = require("mssql");
 
-// Obtener las categorias activas
+// Consulta las categorias activas de la base de datos y las devuelve ordenadas alfabeticamente por nombre.
 async function listarCategorias() {
     const resultado = await sql.query(`
         SELECT
@@ -14,7 +14,7 @@ async function listarCategorias() {
     return resultado.recordset;
 }
 
-// Obtener los productos de la carta
+// Consulta los productos de las categorias activas junto con su precio, descripcion y disponibilidad, ordenados por categoria y nombre.
 async function listarProductos() {
     const resultado = await sql.query(`
         SELECT

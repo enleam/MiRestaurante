@@ -14,7 +14,7 @@ const dbConfig = {
     }
 };
 
-//funcion para conectar con la base de datos
+// Establece la conexion con SQL Server utilizando la configuracion definida y devuelve el pool de conexiones.
 async function conectarBD() {
     try {
         const pool = await sql.connect(dbConfig);

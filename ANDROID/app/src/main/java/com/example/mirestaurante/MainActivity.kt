@@ -39,7 +39,7 @@ private val GrisTexto = Color(0xFF777777)
 private val GrisBorde = Color(0xFFE2E2E2)
 
 class MainActivity : ComponentActivity() {
-
+    // Inicializa la aplicacion y muestra la pantalla correspondiente al rol del usuario autenticado.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
+// Muestra el formulario de inicio de sesion, valida las credenciales y autentica al usuario mediante la API REST.
 @Composable
 fun PantallaLogin(onLoginExitoso: (LoginResponse) -> Unit) {
     //Datos ingresados por el trabajador
