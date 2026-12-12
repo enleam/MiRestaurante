@@ -1734,11 +1734,6 @@ private fun MenuInferiorMesas(
             true
         ),
         Triple(
-            "Pedidos",
-            R.drawable.ic_pedidos,
-            false
-        ),
-        Triple(
             "Reservas",
             R.drawable.ic_reservas,
             false
